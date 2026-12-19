@@ -1,0 +1,52 @@
+name: Deploy Backend to AWS EC2
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/deploy-backend.yml'
+  workflow_dispatch:
+
+jobs:
+  verify-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Syntax check backend files
+        run: |
+          for f in $(find backend/src -name "*.js"); do
+            node --check "$f"
+          done
+
+      - name: Upload backend files to EC2
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          source: 'backend/src,backend/package.json,backend/package-lock.json'
+          target: '/home/ubuntu/salesmart-backend'
+          strip_components: 1
+          overwrite: true
+
+      - name: Install dependencies and restart PM2 on EC2
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            cd /home/ubuntu/salesmart-backend
+            npm ci --omit=dev || npm install --omit=dev
+            pm2 restart salesmart-backend --update-env || pm2 start src/index.js --name salesmart-backend
+            pm2 save
+            sleep 3
+            curl -fsS http://localhost:5000/api/health

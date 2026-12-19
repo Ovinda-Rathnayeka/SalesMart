@@ -28,6 +28,7 @@ import {
   type Product,
   type RequestCategory,
 } from './data/catalog';
+import { api, type ApiUser } from './services/api';
 
 interface CartItem {
   product: Product;
@@ -40,6 +41,18 @@ type SeriesFilter = 'all' | '16' | '15' | '14' | '13' | '12';
 type PriceFilter = 'all' | 'under_500' | '500_850' | 'over_850';
 
 export function App() {
+  const [authToken, setAuthToken] = useState<string | null>(null);
+  const [currentUser, setCurrentUser] = useState<ApiUser | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [authIdentifier, setAuthIdentifier] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authUsername, setAuthUsername] = useState('');
+  const [authFirst, setAuthFirst] = useState('');
+  const [authLast, setAuthLast] = useState('');
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPhone, setAuthPhone] = useState('');
+
   const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS);
   const [auctions, setAuctions] = useState<LiveAuctionItem[]>(
     INITIAL_LIVE_AUCTIONS,
@@ -129,6 +142,79 @@ export function App() {
       setElapsed((prev) => prev + 1);
     }, 1000);
     return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const [phonesRes, reqRes] = await Promise.all([
+          api.getPhones(),
+          api.getRequests(),
+        ]);
+        if (phonesRes.phones?.length > 0) {
+          const mapped: Product[] = phonesRes.phones.map((r: any) => ({
+            id: `db-${r.ad_id}`,
+            title: r.title,
+            brand: 'Apple',
+            category:
+              r.condition_type === 'brand_new' ? 'brand_new' : 'second_hand',
+            condition: r.condition_type,
+            batteryHealth: Number(r.battery_health ?? 100),
+            storage: `${r.storage_gb}GB`,
+            colorFinish: r.color || 'Standard',
+            imeiMasked: r.imei_masked || '35••••••0000',
+            sellerName: r.seller_name || 'Verified',
+            sellerRating: 4.9,
+            price: Number(r.price),
+            originalPrice: Math.round(Number(r.price) * 1.12),
+            rating: 4.9,
+            reviewCount: 1,
+            soldCount: Number(r.view_count || 0),
+            image:
+              r.image_url ||
+              'https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=600&q=80',
+            badge:
+              r.condition_type === 'brand_new'
+                ? 'SEALED'
+                : `${r.battery_health ?? 95}% BH`,
+            freeDelivery: true,
+            warranty: r.warranty || '7 Days',
+            variants: [`${r.storage_gb}GB ${r.color || 'Standard'}`],
+            description: r.description || 'Verified SalesMart C2C listing.',
+            specs: [
+              {
+                label: 'Condition',
+                value:
+                  r.condition_type === 'brand_new'
+                    ? 'Brand New (Sealed)'
+                    : 'Second-Hand (Used)',
+              },
+              { label: 'Battery Health', value: `${r.battery_health ?? 100}%` },
+              { label: 'Storage', value: `${r.storage_gb}GB` },
+              { label: 'IMEI Status', value: 'Verified Clean' },
+            ],
+          }));
+          setProducts([...mapped, ...INITIAL_PRODUCTS]);
+        }
+        if (reqRes.requests?.length > 0) {
+          const mappedReqs: BuyerRequest[] = reqRes.requests.map((r: any) => ({
+            id: `db-req-${r.request_id}`,
+            title: r.title,
+            category: r.category,
+            budget: Number(r.budget),
+            conditionPref: r.condition_pref || 'Original / Clean',
+            buyerName: r.buyer_name || 'Buyer',
+            location: r.location || 'Colombo',
+            notes: r.notes || '',
+            timeAgo: 'Live',
+            offersCount: 0,
+          }));
+          setRequests([...mappedReqs, ...INITIAL_BUYER_REQUESTS]);
+        }
+      } catch {
+        // fallback to local catalog
+      }
+    })();
   }, []);
 
   const showToast = (msg: string) => {
@@ -272,7 +358,28 @@ export function App() {
         },
         ...prev,
       ]);
-      showToast('Your iPhone is now live on SalesMart!');
+      if (authToken) {
+        api
+          .createPhoneAd(
+            {
+              brand_name: 'Apple',
+              model: sellModel,
+              title,
+              description: sellDesc,
+              price: numPrice,
+              condition_type: sellCondition,
+              storage_gb: Number(sellStorage.replace(/\D/g, '')) || 128,
+              color: sellColor,
+              battery_health: bh,
+              imei: cleanImei,
+            },
+            authToken,
+          )
+          .then(() => showToast('Saved to SalesMart Cloud DB!'))
+          .catch(() => showToast('Listed locally'));
+      } else {
+        showToast('Your iPhone is now live on SalesMart!');
+      }
     }
     setSellOpen(false);
     setSellImei('');
@@ -398,6 +505,25 @@ export function App() {
           </div>
 
           <div className="header-actions">
+            {currentUser ? (
+              <button
+                className="icon-btn"
+                onClick={() => {
+                  setAuthToken(null);
+                  setCurrentUser(null);
+                  showToast('Logged out');
+                }}
+              >
+                <span>@{currentUser.username}</span>
+              </button>
+            ) : (
+              <button
+                className="icon-btn"
+                onClick={() => setAuthModalOpen(true)}
+              >
+                <span>Sign In</span>
+              </button>
+            )}
             <button
               className="icon-btn"
               style={{ background: '#0F172A' }}
@@ -1023,6 +1149,19 @@ export function App() {
                   },
                   ...prev,
                 ]);
+                if (authToken) {
+                  api
+                    .createRequest(
+                      {
+                        title: reqTitle.trim(),
+                        category: reqCat,
+                        budget: Number(reqBudget),
+                        notes: reqNotes.trim(),
+                      },
+                      authToken,
+                    )
+                    .catch(() => {});
+                }
                 setReqTitle('');
                 setReqBudget('');
                 setReqNotes('');
@@ -1770,6 +1909,138 @@ export function App() {
                 <Send size={17} />
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Auth Modal */}
+      {authModalOpen && (
+        <div className="modal-center" onClick={() => setAuthModalOpen(false)}>
+          <div
+            className="modal-card"
+            style={{ gridTemplateColumns: '1fr', maxWidth: 420 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              onClick={() => setAuthModalOpen(false)}
+              style={{ position: 'absolute', top: 16, right: 16 }}
+            >
+              <X size={22} />
+            </button>
+            <h2 style={{ fontSize: 20, fontWeight: 900 }}>
+              {authMode === 'login' ? 'Sign In to SalesMart' : 'Create Account'}
+            </h2>
+            <div style={{ display: 'flex', gap: 8 }}>
+              {(['login', 'register'] as const).map((m) => (
+                <button
+                  key={m}
+                  onClick={() => setAuthMode(m)}
+                  style={{
+                    flex: 1,
+                    padding: 8,
+                    borderRadius: 8,
+                    background: authMode === m ? '#0B1120' : '#F3F6FA',
+                    color: authMode === m ? '#fff' : '#475569',
+                    fontWeight: 800,
+                    fontSize: 13,
+                  }}
+                >
+                  {m === 'login' ? 'Sign In' : 'Register'}
+                </button>
+              ))}
+            </div>
+            {authMode === 'login' ? (
+              <>
+                <input
+                  value={authIdentifier}
+                  onChange={(e) => setAuthIdentifier(e.target.value)}
+                  placeholder="Email or Username"
+                  style={{ padding: 10, borderRadius: 10, border: '1px solid #E2E8F0' }}
+                />
+                <input
+                  type="password"
+                  value={authPassword}
+                  onChange={(e) => setAuthPassword(e.target.value)}
+                  placeholder="Password"
+                  style={{ padding: 10, borderRadius: 10, border: '1px solid #E2E8F0' }}
+                />
+              </>
+            ) : (
+              <>
+                <input
+                  value={authUsername}
+                  onChange={(e) => setAuthUsername(e.target.value)}
+                  placeholder="Username"
+                  style={{ padding: 10, borderRadius: 10, border: '1px solid #E2E8F0' }}
+                />
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input
+                    value={authFirst}
+                    onChange={(e) => setAuthFirst(e.target.value)}
+                    placeholder="First Name"
+                    style={{ flex: 1, padding: 10, borderRadius: 10, border: '1px solid #E2E8F0' }}
+                  />
+                  <input
+                    value={authLast}
+                    onChange={(e) => setAuthLast(e.target.value)}
+                    placeholder="Last Name"
+                    style={{ flex: 1, padding: 10, borderRadius: 10, border: '1px solid #E2E8F0' }}
+                  />
+                </div>
+                <input
+                  value={authEmail}
+                  onChange={(e) => setAuthEmail(e.target.value)}
+                  placeholder="Email"
+                  style={{ padding: 10, borderRadius: 10, border: '1px solid #E2E8F0' }}
+                />
+                <input
+                  value={authPhone}
+                  onChange={(e) => setAuthPhone(e.target.value)}
+                  placeholder="Phone"
+                  style={{ padding: 10, borderRadius: 10, border: '1px solid #E2E8F0' }}
+                />
+                <input
+                  type="password"
+                  value={authPassword}
+                  onChange={(e) => setAuthPassword(e.target.value)}
+                  placeholder="Password (min 6 chars)"
+                  style={{ padding: 10, borderRadius: 10, border: '1px solid #E2E8F0' }}
+                />
+              </>
+            )}
+            <button
+              onClick={async () => {
+                try {
+                  const res =
+                    authMode === 'login'
+                      ? await api.login(authIdentifier, authPassword)
+                      : await api.register({
+                          username: authUsername,
+                          firstname: authFirst,
+                          lastname: authLast,
+                          email: authEmail,
+                          phone: authPhone,
+                          password: authPassword,
+                        });
+                  setAuthToken(res.token);
+                  setCurrentUser(res.user);
+                  setAuthModalOpen(false);
+                  setAuthPassword('');
+                  showToast(`Welcome, ${res.user.firstname}!`);
+                } catch (err: any) {
+                  showToast(err.message || 'Auth failed');
+                }
+              }}
+              style={{
+                background: '#FF4D00',
+                color: '#fff',
+                padding: 12,
+                borderRadius: 10,
+                fontWeight: 900,
+              }}
+            >
+              {authMode === 'login' ? 'Sign In' : 'Create Account'}
+            </button>
           </div>
         </div>
       )}

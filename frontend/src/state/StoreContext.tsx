@@ -2,6 +2,7 @@ import React, {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
 } from 'react';
@@ -10,6 +11,7 @@ import {
   INITIAL_LIVE_AUCTIONS,
   INITIAL_PRODUCTS,
 } from '../data/mockCatalog';
+import { api, ApiUser } from '../services/api';
 import {
   AdStatus,
   BuyerRequest,
@@ -33,18 +35,32 @@ export interface NewRequestInput {
 }
 
 export interface NewListingInput {
+  brandName: string;
   model: string;
+  title?: string;
   condition: PhoneCondition;
   storage: string;
+  ramGb?: number;
   colorFinish: string;
   batteryHealth: number;
   imei: string;
   price: number;
+  negotiable: boolean;
+  warranty: string;
+  frontCamReplaced: boolean;
+  backCamReplaced: boolean;
+  backGlassReplaced: boolean;
+  displayReplaced: boolean;
+  batteryReplaced: boolean;
+  faceIdWorking: boolean;
   description: string;
+  photos?: string[];
   isSundayAuction: boolean;
 }
 
 interface StoreContextValue {
+  authToken: string | null;
+  currentUser: ApiUser | null;
   products: Product[];
   liveAuctions: LiveAuctionItem[];
   buyerRequests: BuyerRequest[];
@@ -58,6 +74,18 @@ interface StoreContextValue {
   cartCount: number;
   cartSubtotal: number;
   cartSavings: number;
+  loginUser: (identifier: string, password: string) => Promise<boolean>;
+  registerUser: (payload: {
+    username: string;
+    firstname: string;
+    lastname: string;
+    email: string;
+    phone: string;
+    password: string;
+    nic?: string;
+    user_type?: string;
+  }) => Promise<boolean>;
+  logoutUser: () => void;
   setSelectedCategory: (category: CategoryId) => void;
   addToCart: (product: Product, variant?: string, qty?: number) => void;
   updateQuantity: (productId: string, variant: string, delta: number) => void;
@@ -76,9 +104,61 @@ interface StoreContextValue {
 
 const StoreContext = createContext<StoreContextValue | undefined>(undefined);
 
+const mapBackendPhone = (row: any): Product => ({
+  id: `db-${row.ad_id}`,
+  title: row.title,
+  brand: row.brand_name || 'Apple',
+  category: row.condition_type === 'brand_new' ? 'brand_new' : 'second_hand',
+  condition: row.condition_type,
+  batteryHealth: Number(row.battery_health ?? 100),
+  storage: `${row.storage_gb}GB`,
+  ramGb: row.ram_gb ? Number(row.ram_gb) : undefined,
+  colorFinish: row.color || 'Standard',
+  imeiMasked: row.imei_masked || '35••••••0000',
+  sellerName: row.seller_name || 'Verified Seller',
+  sellerRating: 4.9,
+  price: Number(row.price),
+  originalPrice: Math.round(Number(row.price) * 1.12),
+  negotiable: Boolean(row.negotiate),
+  frontCamReplaced: Boolean(row.front_cam_replaced),
+  backCamReplaced: Boolean(row.back_cam_replaced),
+  backGlassReplaced: Boolean(row.back_glass_replaced),
+  displayReplaced: Boolean(row.display_replaced),
+  batteryReplaced: Boolean(row.battery_replaced),
+  faceIdWorking: row.face_id_working !== false,
+  rating: 4.9,
+  reviewCount: 1,
+  soldCount: Number(row.view_count || 0),
+  image:
+    row.image_url ||
+    'https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=600&q=80',
+  badge:
+    row.condition_type === 'brand_new'
+      ? 'SEALED'
+      : `${row.battery_health ?? 95}% BH`,
+  freeDelivery: true,
+  warranty: row.warranty || '7-Day Checking',
+  variants: [`${row.storage_gb}GB ${row.color || 'Standard'}`],
+  description: row.description || 'Verified SalesMart C2C listing.',
+  specs: [
+    {
+      label: 'Condition',
+      value:
+        row.condition_type === 'brand_new'
+          ? 'Brand New (Sealed)'
+          : 'Second-Hand (Used)',
+    },
+    { label: 'Battery Health', value: `${row.battery_health ?? 100}%` },
+    { label: 'Storage', value: `${row.storage_gb}GB` },
+    { label: 'IMEI Status', value: 'Verified Clean' },
+  ],
+});
+
 export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
+  const [authToken, setAuthToken] = useState<string | null>(null);
+  const [currentUser, setCurrentUser] = useState<ApiUser | null>(null);
   const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS);
   const [liveAuctions, setLiveAuctions] = useState<LiveAuctionItem[]>(
     INITIAL_LIVE_AUCTIONS,
@@ -182,6 +262,115 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
     }, 2200);
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const [phonesRes, reqRes] = await Promise.all([
+          api.getPhones(),
+          api.getRequests(),
+        ]);
+        if (!active) {
+          return;
+        }
+        if (phonesRes.phones?.length > 0) {
+          const dbPhones = phonesRes.phones.map(mapBackendPhone);
+          setProducts([...dbPhones, ...INITIAL_PRODUCTS]);
+        }
+        if (reqRes.requests?.length > 0) {
+          const dbReqs: BuyerRequest[] = reqRes.requests.map(r => ({
+            id: `db-req-${r.request_id}`,
+            title: r.title,
+            category: r.category,
+            budget: Number(r.budget),
+            conditionPref: r.condition_pref || 'Any Clean',
+            buyerName: r.buyer_name || 'Buyer',
+            location: r.location || 'Colombo',
+            notes: r.notes || '',
+            timeAgo: 'Live',
+            offersCount: 0,
+          }));
+          setBuyerRequests([...dbReqs, ...INITIAL_BUYER_REQUESTS]);
+        }
+      } catch {
+        // Gracefully keep local catalog if offline
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const loginUser = useCallback(
+    async (identifier: string, password: string) => {
+      try {
+        const res = await api.login(identifier, password);
+        setAuthToken(res.token);
+        setCurrentUser(res.user);
+        showToast(`Welcome back, ${res.user.firstname}!`);
+        try {
+          const adsRes = await api.getMyAds(res.token);
+          if (adsRes.ads?.length > 0) {
+            setUserAds(
+              adsRes.ads.map(a => ({
+                id: String(a.ad_id),
+                title: a.title,
+                condition: a.condition_type,
+                storage: `${a.storage_gb}GB`,
+                colorFinish: a.color,
+                price: Number(a.price),
+                imeiMasked: a.imei_masked,
+                image:
+                  a.image_url ||
+                  'https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=600&q=80',
+                status: a.ad_status,
+                postedAt: 'Synced',
+              })),
+            );
+          }
+        } catch {
+          // ignore if no ads yet
+        }
+        return true;
+      } catch (err: any) {
+        showToast(err.message || 'Login failed');
+        return false;
+      }
+    },
+    [showToast],
+  );
+
+  const registerUser = useCallback(
+    async (payload: {
+      username: string;
+      firstname: string;
+      lastname: string;
+      email: string;
+      phone: string;
+      password: string;
+      nic?: string;
+      user_type?: string;
+    }) => {
+      try {
+        const res = await api.register(payload);
+        setAuthToken(res.token);
+        setCurrentUser(res.user);
+        showToast(`Account created! Welcome ${res.user.firstname}`);
+        return true;
+      } catch (err: any) {
+        showToast(err.message || 'Registration failed');
+        return false;
+      }
+    },
+    [showToast],
+  );
+
+  const logoutUser = useCallback(() => {
+    setAuthToken(null);
+    setCurrentUser(null);
+    showToast('Logged out');
+  }, [showToast]);
+
   const addToCart = useCallback(
     (product: Product, variant?: string, qty = 1) => {
       const chosenVariant = variant || product.variants[0] || 'Standard';
@@ -268,11 +457,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
   const addListing = useCallback(
     (input: NewListingInput) => {
       const maskedImei = `${input.imei.slice(0, 6)}••••${input.imei.slice(-4)}`;
-      const title = `${input.model} ${input.storage} (${
-        input.condition === 'brand_new' ? 'Brand New' : 'Used'
-      })`;
+      const title =
+        input.title?.trim() ||
+        `${input.model} ${input.storage} (${
+          input.condition === 'brand_new' ? 'Brand New' : 'Used'
+        })`;
       const defaultImage =
-        'https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=600&q=80';
+        input.photos && input.photos.length > 0
+          ? input.photos[0]
+          : 'https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=600&q=80';
 
       if (input.isSundayAuction) {
         const newAuction: LiveAuctionItem = {
@@ -300,30 +493,40 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
       const newProduct: Product = {
         id: `p-${Date.now()}`,
         title,
-        brand: 'Apple',
+        brand: input.brandName || 'Apple',
         category: input.condition === 'brand_new' ? 'brand_new' : 'second_hand',
         condition: input.condition,
         batteryHealth: input.condition === 'brand_new' ? 100 : input.batteryHealth,
         storage: input.storage,
+        ramGb: input.ramGb,
         colorFinish: input.colorFinish,
         imeiMasked: maskedImei,
         sellerName: 'You (Verified)',
         sellerRating: 5.0,
         price: input.price,
         originalPrice: Math.round(input.price * 1.12),
+        negotiable: input.negotiable,
+        frontCamReplaced: input.frontCamReplaced,
+        backCamReplaced: input.backCamReplaced,
+        backGlassReplaced: input.backGlassReplaced,
+        displayReplaced: input.displayReplaced,
+        batteryReplaced: input.batteryReplaced,
+        faceIdWorking: input.faceIdWorking,
         rating: 5.0,
         reviewCount: 1,
         soldCount: 0,
         image: defaultImage,
+        photos: input.photos,
         badge:
           input.condition === 'brand_new'
             ? 'SEALED'
             : `${input.batteryHealth}% BH`,
         freeDelivery: true,
         warranty:
-          input.condition === 'brand_new'
+          input.warranty ||
+          (input.condition === 'brand_new'
             ? '1 Year Apple Warranty'
-            : '7-Day Buyer Protection',
+            : '7-Day Buyer Protection'),
         variants: [`${input.storage} ${input.colorFinish}`],
         description:
           input.description ||
@@ -363,9 +566,54 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
         },
         ...prev,
       ]);
-      showToast('Your iPhone is live on SalesMart!');
+
+      if (authToken) {
+        const storageNum = Number(input.storage.replace(/\D/g, '')) || 128;
+        (async () => {
+          try {
+            let uploadedUrl: string | null = null;
+            if (input.photos && input.photos.length > 0) {
+              uploadedUrl = await api.uploadImageToS3(
+                input.photos[0],
+                authToken,
+              );
+            }
+            await api.createPhoneAd(
+              {
+                brand_name: input.brandName || 'Apple',
+                model: input.model,
+                title,
+                description: input.description,
+                price: input.price,
+                negotiate: input.negotiable,
+                condition_type: input.condition,
+                storage_gb: storageNum,
+                ram_gb: input.ramGb,
+                color: input.colorFinish,
+                battery_health:
+                  input.condition === 'brand_new' ? 100 : input.batteryHealth,
+                warranty: input.warranty,
+                imei: input.imei,
+                front_cam_replaced: input.frontCamReplaced,
+                back_cam_replaced: input.backCamReplaced,
+                back_glass_replaced: input.backGlassReplaced,
+                display_replaced: input.displayReplaced,
+                battery_replaced: input.batteryReplaced,
+                face_id_working: input.faceIdWorking,
+                image_url: uploadedUrl,
+              },
+              authToken,
+            );
+            showToast('Saved to SalesMart Cloud DB + S3!');
+          } catch {
+            showToast('Listed locally (sign in / check S3)');
+          }
+        })();
+      } else {
+        showToast('Your iPhone is live on SalesMart!');
+      }
     },
-    [showToast],
+    [authToken, showToast],
   );
 
   const placeBid = useCallback(
@@ -422,9 +670,24 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
         offersCount: 0,
       };
       setBuyerRequests(prev => [newReq, ...prev]);
+      if (authToken) {
+        api
+          .createRequest(
+            {
+              title: input.title,
+              category: input.category,
+              budget: input.budget,
+              condition_pref: input.conditionPref,
+              location: input.location,
+              notes: input.notes,
+            },
+            authToken,
+          )
+          .catch(() => {});
+      }
       showToast('Request posted! Resellers can now send offers.');
     },
-    [showToast],
+    [authToken, showToast],
   );
 
   const openOrCreateChat = useCallback(
@@ -481,6 +744,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
       setUserAds(prev =>
         prev.map(ad => (ad.id === adId ? { ...ad, status: nextStatus } : ad)),
       );
+      if (authToken && /^\d+$/.test(adId)) {
+        api.updateAdStatus(adId, nextStatus, authToken).catch(() => {});
+      }
       showToast(
         nextStatus === 'active'
           ? 'Ad activated!'
@@ -489,7 +755,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
           : 'Ad moved to Deleted Ads',
       );
     },
-    [showToast],
+    [authToken, showToast],
   );
 
   const cartCount = useMemo(
@@ -515,6 +781,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const value = useMemo(
     () => ({
+      authToken,
+      currentUser,
       products,
       liveAuctions,
       buyerRequests,
@@ -528,6 +796,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
       cartCount,
       cartSubtotal,
       cartSavings,
+      loginUser,
+      registerUser,
+      logoutUser,
       setSelectedCategory,
       addToCart,
       updateQuantity,
@@ -544,6 +815,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
       showToast,
     }),
     [
+      authToken,
+      currentUser,
       products,
       liveAuctions,
       buyerRequests,
@@ -557,6 +830,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
       cartCount,
       cartSubtotal,
       cartSavings,
+      loginUser,
+      registerUser,
+      logoutUser,
       addToCart,
       updateQuantity,
       removeFromCart,

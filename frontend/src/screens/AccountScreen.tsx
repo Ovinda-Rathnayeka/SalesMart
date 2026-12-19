@@ -1,9 +1,11 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Image,
+  Modal,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -27,7 +29,28 @@ const MENU_ITEMS: { label: string; icon: IconName; value: string }[] = [
 
 export const AccountScreen: React.FC<AccountScreenProps> = ({ onOpenAds }) => {
   const insets = useSafeAreaInsets();
-  const { userAds, showToast } = useStore();
+  const {
+    currentUser,
+    loginUser,
+    registerUser,
+    logoutUser,
+    userAds,
+    showToast,
+  } = useStore();
+
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [submitting, setSubmitting] = useState(false);
+
+  // Auth inputs
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
+  const [username, setUsername] = useState('');
+  const [firstname, setFirstname] = useState('');
+  const [lastname, setLastname] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [nic, setNic] = useState('');
 
   const counts = useMemo(
     () => ({
@@ -72,6 +95,30 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({ onOpenAds }) => {
     },
   ];
 
+  const handleAuthSubmit = async () => {
+    setSubmitting(true);
+    let ok = false;
+    if (authMode === 'login') {
+      ok = await loginUser(identifier, password);
+    } else {
+      ok = await registerUser({
+        username,
+        firstname,
+        lastname,
+        email,
+        phone,
+        password,
+        nic: nic || undefined,
+        user_type: 'reseller',
+      });
+    }
+    setSubmitting(false);
+    if (ok) {
+      setAuthModalOpen(false);
+      setPassword('');
+    }
+  };
+
   return (
     <ScrollView
       style={styles.container}
@@ -83,15 +130,46 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({ onOpenAds }) => {
         ]}>
         <View style={styles.profileRow}>
           <View style={styles.avatar}>
-            <Text style={styles.avatarText}>DM</Text>
+            <Text style={styles.avatarText}>
+              {currentUser
+                ? `${currentUser.firstname[0] || ''}${
+                    currentUser.lastname[0] || ''
+                  }`.toUpperCase()
+                : 'SM'}
+            </Text>
           </View>
           <View style={styles.profileInfo}>
-            <Text style={styles.name}>Tech Member</Text>
+            <Text style={styles.name}>
+              {currentUser
+                ? `${currentUser.firstname} ${currentUser.lastname}`
+                : 'Guest Member'}
+            </Text>
             <View style={styles.tierPill}>
               <Icon name="crown" size={13} color={COLORS.accent} />
-              <Text style={styles.tierText}>SalesMart VIP</Text>
+              <Text style={styles.tierText}>
+                {currentUser
+                  ? `${currentUser.user_type.toUpperCase()} • @${
+                      currentUser.username
+                    }`
+                  : 'SalesMart VIP'}
+              </Text>
             </View>
           </View>
+
+          {currentUser ? (
+            <TouchableOpacity onPress={logoutUser} style={styles.authBtn}>
+              <Text style={styles.authBtnText}>Logout</Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              onPress={() => {
+                setAuthMode('login');
+                setAuthModalOpen(true);
+              }}
+              style={styles.authBtn}>
+              <Text style={styles.authBtnText}>Sign In</Text>
+            </TouchableOpacity>
+          )}
         </View>
       </View>
 
@@ -119,7 +197,7 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({ onOpenAds }) => {
         {MENU_ITEMS.map((item, idx) => (
           <TouchableOpacity
             key={item.label}
-            onPress={() => showToast(`${item.label} (Frontend preview)`)}
+            onPress={() => showToast(`${item.label} (Active)`)}
             style={[
               styles.menuRow,
               idx === MENU_ITEMS.length - 1 && styles.menuRowLast,
@@ -135,6 +213,7 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({ onOpenAds }) => {
           </TouchableOpacity>
         ))}
       </View>
+
       <View style={styles.brandFooter}>
         <Image
           source={require('../../assets/icon.png')}
@@ -144,6 +223,150 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({ onOpenAds }) => {
         <Text style={styles.footerBrand}>SalesMart</Text>
         <Text style={styles.footerPowered}>Powered by Team Infinix</Text>
       </View>
+
+      {/* Login / Register Modal */}
+      <Modal
+        visible={authModalOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setAuthModalOpen(false)}>
+        <View style={styles.modalBackdrop}>
+          <ScrollView contentContainerStyle={styles.modalCard}>
+            <View style={styles.modalHead}>
+              <Text style={styles.modalTitle}>
+                {authMode === 'login' ? 'Sign In to SalesMart' : 'Create Account'}
+              </Text>
+              <TouchableOpacity onPress={() => setAuthModalOpen(false)}>
+                <Icon name="close" size={22} color={COLORS.textPrimary} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.modeRow}>
+              <TouchableOpacity
+                onPress={() => setAuthMode('login')}
+                style={[
+                  styles.modeBtn,
+                  authMode === 'login' && styles.modeBtnActive,
+                ]}>
+                <Text
+                  style={[
+                    styles.modeText,
+                    authMode === 'login' && styles.modeTextActive,
+                  ]}>
+                  Sign In
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setAuthMode('register')}
+                style={[
+                  styles.modeBtn,
+                  authMode === 'register' && styles.modeBtnActive,
+                ]}>
+                <Text
+                  style={[
+                    styles.modeText,
+                    authMode === 'register' && styles.modeTextActive,
+                  ]}>
+                  Register
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {authMode === 'login' ? (
+              <>
+                <TextInput
+                  value={identifier}
+                  onChangeText={setIdentifier}
+                  autoCapitalize="none"
+                  placeholder="Email or Username"
+                  placeholderTextColor={COLORS.textMuted}
+                  style={styles.input}
+                />
+                <TextInput
+                  value={password}
+                  onChangeText={setPassword}
+                  secureTextEntry
+                  placeholder="Password"
+                  placeholderTextColor={COLORS.textMuted}
+                  style={styles.input}
+                />
+              </>
+            ) : (
+              <>
+                <TextInput
+                  value={username}
+                  onChangeText={setUsername}
+                  autoCapitalize="none"
+                  placeholder="Username (e.g. kasun_lk)"
+                  placeholderTextColor={COLORS.textMuted}
+                  style={styles.input}
+                />
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <TextInput
+                    value={firstname}
+                    onChangeText={setFirstname}
+                    placeholder="First Name"
+                    placeholderTextColor={COLORS.textMuted}
+                    style={[styles.input, { flex: 1 }]}
+                  />
+                  <TextInput
+                    value={lastname}
+                    onChangeText={setLastname}
+                    placeholder="Last Name"
+                    placeholderTextColor={COLORS.textMuted}
+                    style={[styles.input, { flex: 1 }]}
+                  />
+                </View>
+                <TextInput
+                  value={email}
+                  onChangeText={setEmail}
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                  placeholder="Email"
+                  placeholderTextColor={COLORS.textMuted}
+                  style={styles.input}
+                />
+                <TextInput
+                  value={phone}
+                  onChangeText={setPhone}
+                  keyboardType="phone-pad"
+                  placeholder="Phone (e.g. 0771234567)"
+                  placeholderTextColor={COLORS.textMuted}
+                  style={styles.input}
+                />
+                <TextInput
+                  value={nic}
+                  onChangeText={setNic}
+                  placeholder="NIC (Optional)"
+                  placeholderTextColor={COLORS.textMuted}
+                  style={styles.input}
+                />
+                <TextInput
+                  value={password}
+                  onChangeText={setPassword}
+                  secureTextEntry
+                  placeholder="Password (min 6 chars)"
+                  placeholderTextColor={COLORS.textMuted}
+                  style={styles.input}
+                />
+              </>
+            )}
+
+            <TouchableOpacity
+              disabled={submitting}
+              onPress={handleAuthSubmit}
+              style={styles.submitBtn}>
+              <Text style={styles.submitText}>
+                {submitting
+                  ? 'Please wait...'
+                  : authMode === 'login'
+                  ? 'Sign In'
+                  : 'Create Account'}
+              </Text>
+            </TouchableOpacity>
+          </ScrollView>
+        </View>
+      </Modal>
     </ScrollView>
   );
 };
@@ -182,7 +405,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   name: {
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: '900',
     color: COLORS.textOnDark,
   },
@@ -198,9 +421,20 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   tierText: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '800',
     color: COLORS.accent,
+  },
+  authBtn: {
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: RADIUS.full,
+  },
+  authBtnText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '900',
   },
   adsRow: {
     flexDirection: 'row',
@@ -295,5 +529,71 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     color: COLORS.primary,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(11, 17, 32, 0.55)',
+    justifyContent: 'flex-end',
+  },
+  modalCard: {
+    backgroundColor: COLORS.surface,
+    borderTopLeftRadius: RADIUS.xl,
+    borderTopRightRadius: RADIUS.xl,
+    padding: SPACING.lg,
+    gap: SPACING.md,
+  },
+  modalHead: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: COLORS.textPrimary,
+  },
+  modeRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  modeBtn: {
+    flex: 1,
+    paddingVertical: 9,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.background,
+    alignItems: 'center',
+  },
+  modeBtnActive: {
+    backgroundColor: COLORS.secondary,
+  },
+  modeText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+  },
+  modeTextActive: {
+    color: '#FFFFFF',
+  },
+  input: {
+    backgroundColor: COLORS.background,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: 14,
+    height: 44,
+    fontSize: 14,
+    color: COLORS.textPrimary,
+  },
+  submitBtn: {
+    backgroundColor: COLORS.primary,
+    height: 48,
+    borderRadius: RADIUS.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  submitText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '900',
   },
 });

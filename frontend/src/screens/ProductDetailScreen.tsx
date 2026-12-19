@@ -120,6 +120,11 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
             {product.originalPrice > product.price && (
               <Text style={styles.originalPrice}>${product.originalPrice}</Text>
             )}
+            {product.negotiable && (
+              <View style={styles.negBadge}>
+                <Text style={styles.negBadgeText}>Negotiable</Text>
+              </View>
+            )}
           </View>
 
           <View style={styles.trustRow}>
@@ -203,6 +208,54 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
               <View key={spec.label} style={styles.specBox}>
                 <Text style={styles.specLabel}>{spec.label}</Text>
                 <Text style={styles.specValue}>{spec.value}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+
+        {/* Device Condition & Replaced Parts Report */}
+        <View style={styles.card}>
+          <Text style={styles.sectionLabel}>Device Check Report</Text>
+          <View style={styles.reportWrap}>
+            {[
+              { label: 'Front Camera', bad: product.frontCamReplaced },
+              { label: 'Back Camera', bad: product.backCamReplaced },
+              { label: 'Back Glass', bad: product.backGlassReplaced },
+              { label: 'Display', bad: product.displayReplaced },
+              { label: 'Battery', bad: product.batteryReplaced },
+              {
+                label: 'Face ID',
+                bad: product.faceIdWorking === false,
+                badLabel: 'Not Working',
+                okLabel: 'Working',
+              },
+            ].map(item => (
+              <View
+                key={item.label}
+                style={[
+                  styles.reportPill,
+                  {
+                    backgroundColor: item.bad
+                      ? '#FFF1F2'
+                      : COLORS.successLight,
+                  },
+                ]}>
+                <Icon
+                  name={item.bad ? 'alert-circle' : 'check-circle'}
+                  size={14}
+                  color={item.bad ? COLORS.flashRed : COLORS.success}
+                />
+                <Text
+                  style={{
+                    fontSize: 11,
+                    fontWeight: '800',
+                    color: item.bad ? COLORS.flashRed : COLORS.success,
+                  }}>
+                  {item.label}:{' '}
+                  {item.bad
+                    ? item.badLabel || 'Replaced'
+                    : item.okLabel || 'Original'}
+                </Text>
               </View>
             ))}
           </View>
@@ -375,6 +428,30 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: COLORS.textMuted,
     textDecorationLine: 'line-through',
+  },
+  negBadge: {
+    backgroundColor: COLORS.successLight,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADIUS.sm,
+  },
+  negBadgeText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: COLORS.success,
+  },
+  reportWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.sm,
+  },
+  reportPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: RADIUS.sm,
   },
   trustRow: {
     flexDirection: 'row',

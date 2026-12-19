@@ -1,0 +1,172 @@
+export const API_BASE_URL = 'http://100.61.80.77:5000';
+
+export interface ApiUser {
+  user_id: number;
+  username: string;
+  firstname: string;
+  lastname: string;
+  email: string;
+  phone: string;
+  address?: string | null;
+  nic?: string | null;
+  user_type: 'admin' | 'reseller' | 'topseller' | 'authorized' | 'workers';
+  status: 'active' | 'inactive';
+}
+
+async function apiRequest<T>(
+  path: string,
+  options: RequestInit = {},
+  token?: string | null,
+): Promise<T> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 7000);
+
+  try {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      ...(options.headers as Record<string, string>),
+    };
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+
+    const res = await fetch(`${API_BASE_URL}${path}`, {
+      ...options,
+      headers,
+      signal: controller.signal,
+    });
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || `Request failed (${res.status})`);
+    }
+    return data as T;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+export const api = {
+  health: () => apiRequest<{ status: string; db: string }>('/api/health'),
+
+  login: (identifier: string, password: string) =>
+    apiRequest<{ token: string; user: ApiUser }>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ identifier, password }),
+    }),
+
+  register: (payload: {
+    username: string;
+    firstname: string;
+    lastname: string;
+    email: string;
+    phone: string;
+    password: string;
+    nic?: string;
+    user_type?: string;
+  }) =>
+    apiRequest<{ token: string; user: ApiUser }>('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getPhones: () => apiRequest<{ phones: any[] }>('/api/phones'),
+
+  getMyAds: (token: string) =>
+    apiRequest<{ ads: any[] }>('/api/phones/my-ads', {}, token),
+
+  createPhoneAd: (payload: Record<string, any>, token: string) =>
+    apiRequest<{ ad_id: number; title: string; imei_masked: string }>(
+      '/api/phones',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+      token,
+    ),
+
+  updateAdStatus: (
+    adId: string | number,
+    ad_status: 'active' | 'deactive' | 'deleted',
+    token: string,
+  ) =>
+    apiRequest(
+      `/api/phones/${adId}/status`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ ad_status }),
+      },
+      token,
+    ),
+
+  getAuctions: () => apiRequest<{ auctions: any[] }>('/api/auctions'),
+
+  placeBid: (auctionId: string | number, amount: number, token: string) =>
+    apiRequest(
+      `/api/auctions/${auctionId}/bid`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ amount }),
+      },
+      token,
+    ),
+
+  getRequests: () => apiRequest<{ requests: any[] }>('/api/requests'),
+
+  createRequest: (payload: Record<string, any>, token: string) =>
+    apiRequest<{ request_id: number }>(
+      '/api/requests',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+      token,
+    ),
+
+  getConversations: (token: string) =>
+    apiRequest<{ conversations: any[] }>('/api/chat/conversations', {}, token),
+
+  sendMessage: (convId: string | number, text: string, token: string) =>
+    apiRequest(
+      `/api/chat/conversations/${convId}/messages`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ text }),
+      },
+      token,
+    ),
+
+  presignUpload: (fileName: string, contentType: string, token: string) =>
+    apiRequest<{ uploadUrl: string; publicUrl: string; key: string }>(
+      '/api/upload/presign',
+      {
+        method: 'POST',
+        body: JSON.stringify({ fileName, contentType }),
+      },
+      token,
+    ),
+
+  uploadImageToS3: async (localUri: string, token: string): Promise<string> => {
+    const ext = localUri.split('.').pop()?.toLowerCase() || 'jpg';
+    const contentType = ext === 'png' ? 'image/png' : 'image/jpeg';
+    const fileName = `phone-${Date.now()}.${ext}`;
+    const { uploadUrl, publicUrl } = await api.presignUpload(
+      fileName,
+      contentType,
+      token,
+    );
+
+    const fileRes = await fetch(localUri);
+    const blob = await fileRes.blob();
+    const putRes = await fetch(uploadUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': contentType },
+      body: blob,
+    });
+    if (!putRes.ok) {
+      throw new Error(`S3 upload failed (${putRes.status})`);
+    }
+    return publicUrl;
+  },
+};
+

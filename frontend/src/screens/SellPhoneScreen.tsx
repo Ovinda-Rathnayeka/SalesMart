@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import {
+  Image,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   ScrollView,
   StyleSheet,
@@ -11,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as ImagePicker from 'expo-image-picker';
 import Icon from '@expo/vector-icons/MaterialCommunityIcons';
 import { useStore } from '../state/StoreContext';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../theme/tokens';
@@ -20,6 +23,8 @@ interface SellPhoneScreenProps {
   onClose: () => void;
   onSuccess: (wentToAuction: boolean) => void;
 }
+
+const BRAND_OPTIONS = ['Apple', 'Samsung', 'Google', 'Xiaomi', 'OnePlus'];
 
 const IPHONE_MODELS = [
   'iPhone 16 Pro Max',
@@ -39,6 +44,18 @@ const COLORS_LIST = [
   'Ultramarine',
 ];
 
+const WARRANTY_OPTIONS = [
+  'None',
+  '7 Days',
+  '14 Days',
+  '1 Month',
+  '6 Months',
+  '1 Year',
+  '2 Years',
+];
+
+const MAX_PHOTOS = 5;
+
 export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
   onClose,
   onSuccess,
@@ -46,20 +63,83 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
   const insets = useSafeAreaInsets();
   const { addListing, showToast } = useStore();
 
-  const [condition, setCondition] = useState<PhoneCondition>('second_hand');
+  // 1. Brand, Model, IMEI
+  const [brandName, setBrandName] = useState('Apple');
+  const [brandDropdownOpen, setBrandDropdownOpen] = useState(false);
   const [model, setModel] = useState('iPhone 15 Pro Max');
+  const [imei, setImei] = useState('');
+
+  // 2. Title, RAM, Storage, Color, Description
+  const [title, setTitle] = useState('');
+  const [ramGb, setRamGb] = useState('8');
   const [storage, setStorage] = useState('256GB');
   const [colorFinish, setColorFinish] = useState('Natural Titanium');
-  const [batteryHealth, setBatteryHealth] = useState('92');
-  const [imei, setImei] = useState('');
-  const [price, setPrice] = useState('');
   const [description, setDescription] = useState('');
+
+  // 3. Price & Sunday Auction
+  const [price, setPrice] = useState('');
+  const [negotiable, setNegotiable] = useState(true);
   const [isSundayAuction, setIsSundayAuction] = useState(false);
+
+  // 4. Condition (at bottom) & Device Check
+  const [condition, setCondition] = useState<PhoneCondition>('second_hand');
+  const [batteryHealth, setBatteryHealth] = useState('92');
+  const [frontCamReplaced, setFrontCamReplaced] = useState(false);
+  const [backCamReplaced, setBackCamReplaced] = useState(false);
+  const [backGlassReplaced, setBackGlassReplaced] = useState(false);
+  const [displayReplaced, setDisplayReplaced] = useState(false);
+  const [batteryReplaced, setBatteryReplaced] = useState(false);
+  const [faceIdNotWorking, setFaceIdNotWorking] = useState(false);
+
+  // 5. Warranty Dropdown
+  const [warranty, setWarranty] = useState('7 Days');
+  const [warrantyDropdownOpen, setWarrantyDropdownOpen] = useState(false);
+
+  // 6. Photos (Up to 5)
+  const [photos, setPhotos] = useState<string[]>([]);
 
   const cleanImei = imei.replace(/\D/g, '');
   const isImeiValid = cleanImei.length === 15;
 
+  const handlePickPhotos = async () => {
+    const remaining = MAX_PHOTOS - photos.length;
+    if (remaining <= 0) {
+      showToast('Maximum 5 photos allowed');
+      return;
+    }
+
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      showToast('Please allow gallery permission to add photos');
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsMultipleSelection: true,
+      selectionLimit: remaining,
+      quality: 0.8,
+    });
+
+    if (!result.canceled && result.assets.length > 0) {
+      const pickedUris = result.assets.map(a => a.uri);
+      setPhotos(prev => [...prev, ...pickedUris].slice(0, MAX_PHOTOS));
+    }
+  };
+
+  const removePhoto = (index: number) => {
+    setPhotos(prev => prev.filter((_, idx) => idx !== index));
+  };
+
   const handleSubmit = () => {
+    if (!brandName.trim()) {
+      showToast('Please enter or select a brand name');
+      return;
+    }
+    if (!model.trim()) {
+      showToast('Please enter or select a phone model');
+      return;
+    }
     if (!isImeiValid) {
       showToast('Please enter a valid 15-digit IMEI number');
       return;
@@ -69,20 +149,33 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
       showToast('Enter a valid price in USD');
       return;
     }
+
     const bh =
       condition === 'brand_new'
         ? 100
         : Math.min(100, Math.max(50, Number(batteryHealth) || 88));
 
     addListing({
-      model,
+      brandName: brandName.trim(),
+      model: model.trim(),
+      title: title.trim() || undefined,
       condition,
       storage,
-      colorFinish,
+      ramGb: Number(ramGb) || undefined,
+      colorFinish: colorFinish.trim() || 'Standard',
       batteryHealth: bh,
       imei: cleanImei,
       price: numericPrice,
+      negotiable,
+      warranty,
+      frontCamReplaced,
+      backCamReplaced,
+      backGlassReplaced,
+      displayReplaced,
+      batteryReplaced,
+      faceIdWorking: !faceIdNotWorking,
       description: description.trim(),
+      photos,
       isSundayAuction,
     });
     onSuccess(isSundayAuction);
@@ -92,15 +185,16 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
     <KeyboardAvoidingView
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {/* Header */}
       <View
         style={[styles.header, { paddingTop: Math.max(insets.top, 12) }]}>
         <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
           <Icon name="close" size={22} color={COLORS.textPrimary} />
         </TouchableOpacity>
         <View>
-          <Text style={styles.headerTitle}>Sell Your iPhone</Text>
+          <Text style={styles.headerTitle}>Post Phone Ad</Text>
           <Text style={styles.headerSub}>
-            C2C Marketplace • IMEI Verified
+            SalesMart C2C • IMEI Verified Listing
           </Text>
         </View>
         <View style={{ width: 34 }} />
@@ -109,9 +203,240 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}>
-        {/* Condition Toggle */}
+        {/* 1. Brand Name (Dropdown + Typeable) + Model + IMEI */}
         <View style={styles.card}>
-          <Text style={styles.label}>1. Phone Condition</Text>
+          <Text style={styles.sectionTitle}>1. Device Identity</Text>
+
+          <Text style={styles.label}>Brand Name (Select or Type)</Text>
+          <View style={styles.comboBox}>
+            <TextInput
+              value={brandName}
+              onChangeText={setBrandName}
+              placeholder="Type brand (e.g. Apple)"
+              placeholderTextColor={COLORS.textMuted}
+              style={styles.comboInput}
+            />
+            <TouchableOpacity
+              onPress={() => setBrandDropdownOpen(true)}
+              style={styles.dropdownTrigger}>
+              <Text style={styles.dropdownTriggerText}>List</Text>
+              <Icon
+                name="chevron-down"
+                size={18}
+                color={COLORS.primary}
+              />
+            </TouchableOpacity>
+          </View>
+
+          <Text style={[styles.label, { marginTop: SPACING.md }]}>Model</Text>
+          <TextInput
+            value={model}
+            onChangeText={setModel}
+            placeholder="e.g. iPhone 15 Pro Max"
+            placeholderTextColor={COLORS.textMuted}
+            style={styles.input}
+          />
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.quickChipsRow}>
+            {IPHONE_MODELS.map(m => (
+              <TouchableOpacity
+                key={m}
+                onPress={() => setModel(m)}
+                style={[styles.chip, model === m && styles.chipActive]}>
+                <Text
+                  style={[
+                    styles.chipText,
+                    model === m && styles.chipTextActive,
+                  ]}>
+                  {m}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+
+          <View style={styles.imeiHead}>
+            <Text style={styles.label}>IMEI Number (15 Digits)</Text>
+            <View
+              style={[
+                styles.imeiBadge,
+                {
+                  backgroundColor: isImeiValid
+                    ? COLORS.successLight
+                    : COLORS.background,
+                },
+              ]}>
+              <Icon
+                name={isImeiValid ? 'shield-check' : 'shield-outline'}
+                size={14}
+                color={isImeiValid ? COLORS.success : COLORS.textMuted}
+              />
+              <Text
+                style={{
+                  fontSize: 11,
+                  fontWeight: '800',
+                  color: isImeiValid ? COLORS.success : COLORS.textMuted,
+                }}>
+                {isImeiValid
+                  ? 'IMEI Valid'
+                  : `${cleanImei.length}/15 digits`}
+              </Text>
+            </View>
+          </View>
+          <TextInput
+            value={imei}
+            onChangeText={t => setImei(t.replace(/\D/g, ''))}
+            keyboardType="numeric"
+            maxLength={15}
+            placeholder="Dial *#06# to get 15-digit IMEI"
+            placeholderTextColor={COLORS.textMuted}
+            style={styles.input}
+          />
+        </View>
+
+        {/* 2. Title + RAM / Storage / Color / Description */}
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>2. Specs &amp; Details</Text>
+
+          <Text style={styles.label}>Ad Title</Text>
+          <TextInput
+            value={title}
+            onChangeText={setTitle}
+            placeholder={`${model} ${storage} (${
+              condition === 'brand_new' ? 'Brand New' : 'Used'
+            })`}
+            placeholderTextColor={COLORS.textMuted}
+            style={styles.input}
+          />
+
+          <View style={styles.row2}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.label}>RAM (GB)</Text>
+              <TextInput
+                value={ramGb}
+                onChangeText={t => setRamGb(t.replace(/\D/g, ''))}
+                keyboardType="numeric"
+                maxLength={2}
+                placeholder="e.g. 8"
+                placeholderTextColor={COLORS.textMuted}
+                style={styles.input}
+              />
+            </View>
+            <View style={{ flex: 1.5 }}>
+              <Text style={styles.label}>Storage</Text>
+              <View style={styles.chipsWrap}>
+                {STORAGES.map(s => (
+                  <TouchableOpacity
+                    key={s}
+                    onPress={() => setStorage(s)}
+                    style={[styles.chip, storage === s && styles.chipActive]}>
+                    <Text
+                      style={[
+                        styles.chipText,
+                        storage === s && styles.chipTextActive,
+                      ]}>
+                      {s}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+          </View>
+
+          <Text style={[styles.label, { marginTop: SPACING.md }]}>
+            Color / Finish
+          </Text>
+          <View style={styles.chipsWrap}>
+            {COLORS_LIST.map(c => (
+              <TouchableOpacity
+                key={c}
+                onPress={() => setColorFinish(c)}
+                style={[styles.chip, colorFinish === c && styles.chipActive]}>
+                <Text
+                  style={[
+                    styles.chipText,
+                    colorFinish === c && styles.chipTextActive,
+                  ]}>
+                  {c}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          <Text style={[styles.label, { marginTop: SPACING.md }]}>
+            Description
+          </Text>
+          <TextInput
+            value={description}
+            onChangeText={setDescription}
+            multiline
+            numberOfLines={3}
+            placeholder="Full box, original cable, clean condition, Face ID / True Tone working..."
+            placeholderTextColor={COLORS.textMuted}
+            style={[styles.input, styles.textArea]}
+          />
+        </View>
+
+        {/* 3. Price & Negotiable + Sunday Auction */}
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>3. Pricing</Text>
+          <Text style={styles.label}>
+            {isSundayAuction ? 'Starting Bid Price ($)' : 'Selling Price ($)'}
+          </Text>
+          <View style={styles.priceRow}>
+            <TextInput
+              value={price}
+              onChangeText={t => setPrice(t.replace(/[^0-9]/g, ''))}
+              keyboardType="numeric"
+              placeholder={isSundayAuction ? 'e.g. 650' : 'e.g. 850'}
+              placeholderTextColor={COLORS.textMuted}
+              style={[styles.input, { flex: 1 }]}
+            />
+            <TouchableOpacity
+              onPress={() => setNegotiable(v => !v)}
+              style={[styles.negBtn, negotiable && styles.negBtnActive]}>
+              <Icon
+                name={negotiable ? 'check-circle' : 'circle-outline'}
+                size={16}
+                color={negotiable ? COLORS.success : COLORS.textMuted}
+              />
+              <Text
+                style={[
+                  styles.negText,
+                  negotiable && { color: COLORS.success },
+                ]}>
+                Negotiable
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.auctionBanner}>
+            <View style={{ flex: 1, paddingRight: 10 }}>
+              <View style={styles.auctionTitleRow}>
+                <Icon name="gavel" size={16} color={COLORS.accent} />
+                <Text style={styles.auctionTitle}>
+                  Sunday Night Live Bidding
+                </Text>
+              </View>
+              <Text style={styles.auctionSub}>
+                Let live buyers bid on your phone every Sunday at 9:00 PM!
+              </Text>
+            </View>
+            <Switch
+              value={isSundayAuction}
+              onValueChange={setIsSundayAuction}
+              trackColor={{ false: COLORS.border, true: COLORS.primary }}
+              thumbColor="#FFFFFF"
+            />
+          </View>
+        </View>
+
+        {/* 4. Phone Condition & Warranty Dropdown */}
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>4. Condition &amp; Warranty</Text>
+
+          <Text style={styles.label}>Phone Condition</Text>
           <View style={styles.conditionRow}>
             <TouchableOpacity
               onPress={() => setCondition('brand_new')}
@@ -161,172 +486,146 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
               </Text>
             </TouchableOpacity>
           </View>
-        </View>
-
-        {/* Model & Specs */}
-        <View style={styles.card}>
-          <Text style={styles.label}>2. Select iPhone Model</Text>
-          <View style={styles.chipsWrap}>
-            {IPHONE_MODELS.map(m => (
-              <TouchableOpacity
-                key={m}
-                onPress={() => setModel(m)}
-                style={[styles.chip, model === m && styles.chipActive]}>
-                <Text
-                  style={[
-                    styles.chipText,
-                    model === m && styles.chipTextActive,
-                  ]}>
-                  {m}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
-          <Text style={[styles.label, { marginTop: SPACING.md }]}>Storage</Text>
-          <View style={styles.chipsWrap}>
-            {STORAGES.map(s => (
-              <TouchableOpacity
-                key={s}
-                onPress={() => setStorage(s)}
-                style={[styles.chip, storage === s && styles.chipActive]}>
-                <Text
-                  style={[
-                    styles.chipText,
-                    storage === s && styles.chipTextActive,
-                  ]}>
-                  {s}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
-          <Text style={[styles.label, { marginTop: SPACING.md }]}>
-            Color / Finish
-          </Text>
-          <View style={styles.chipsWrap}>
-            {COLORS_LIST.map(c => (
-              <TouchableOpacity
-                key={c}
-                onPress={() => setColorFinish(c)}
-                style={[styles.chip, colorFinish === c && styles.chipActive]}>
-                <Text
-                  style={[
-                    styles.chipText,
-                    colorFinish === c && styles.chipTextActive,
-                  ]}>
-                  {c}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
 
           {condition === 'second_hand' && (
             <View style={{ marginTop: SPACING.md }}>
               <Text style={styles.label}>Battery Health (%)</Text>
               <TextInput
                 value={batteryHealth}
-                onChangeText={setBatteryHealth}
+                onChangeText={t => setBatteryHealth(t.replace(/\D/g, ''))}
                 keyboardType="numeric"
                 maxLength={3}
                 placeholder="e.g. 92"
                 placeholderTextColor={COLORS.textMuted}
                 style={styles.input}
               />
+
+              <Text style={[styles.label, { marginTop: SPACING.md }]}>
+                Device Check (Tap if Replaced / Issue)
+              </Text>
+              <View style={styles.checkGrid}>
+                {[
+                  {
+                    label: 'Front Cam Replaced',
+                    val: frontCamReplaced,
+                    toggle: () => setFrontCamReplaced(v => !v),
+                  },
+                  {
+                    label: 'Back Cam Replaced',
+                    val: backCamReplaced,
+                    toggle: () => setBackCamReplaced(v => !v),
+                  },
+                  {
+                    label: 'Back Glass Replaced',
+                    val: backGlassReplaced,
+                    toggle: () => setBackGlassReplaced(v => !v),
+                  },
+                  {
+                    label: 'Display Replaced',
+                    val: displayReplaced,
+                    toggle: () => setDisplayReplaced(v => !v),
+                  },
+                  {
+                    label: 'Battery Replaced',
+                    val: batteryReplaced,
+                    toggle: () => setBatteryReplaced(v => !v),
+                  },
+                  {
+                    label: 'Face ID Not Working',
+                    val: faceIdNotWorking,
+                    toggle: () => setFaceIdNotWorking(v => !v),
+                  },
+                ].map(item => (
+                  <TouchableOpacity
+                    key={item.label}
+                    activeOpacity={0.85}
+                    onPress={item.toggle}
+                    style={[
+                      styles.checkBox,
+                      item.val && styles.checkBoxActive,
+                    ]}>
+                    <Icon
+                      name={
+                        item.val
+                          ? 'checkbox-marked'
+                          : 'checkbox-blank-outline'
+                      }
+                      size={17}
+                      color={item.val ? COLORS.flashRed : COLORS.textMuted}
+                    />
+                    <Text
+                      style={[
+                        styles.checkText,
+                        item.val && styles.checkTextActive,
+                      ]}>
+                      {item.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
             </View>
           )}
-        </View>
 
-        {/* IMEI Verification */}
-        <View style={styles.card}>
-          <View style={styles.imeiHead}>
-            <Text style={styles.label}>3. IMEI Number (15 Digits)</Text>
-            <View
-              style={[
-                styles.imeiBadge,
-                {
-                  backgroundColor: isImeiValid
-                    ? COLORS.successLight
-                    : COLORS.background,
-                },
-              ]}>
+          <Text style={[styles.label, { marginTop: SPACING.md }]}>
+            Warranty
+          </Text>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => setWarrantyDropdownOpen(true)}
+            style={styles.dropdownBox}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Icon
-                name={isImeiValid ? 'shield-check' : 'shield-outline'}
-                size={14}
-                color={isImeiValid ? COLORS.success : COLORS.textMuted}
+                name="shield-check-outline"
+                size={18}
+                color={COLORS.primary}
               />
-              <Text
-                style={{
-                  fontSize: 11,
-                  fontWeight: '800',
-                  color: isImeiValid ? COLORS.success : COLORS.textMuted,
-                }}>
-                {isImeiValid
-                  ? 'IMEI Valid'
-                  : `${cleanImei.length}/15 digits`}
-              </Text>
+              <Text style={styles.dropdownBoxText}>{warranty}</Text>
             </View>
-          </View>
-          <TextInput
-            value={imei}
-            onChangeText={t => setImei(t.replace(/\D/g, ''))}
-            keyboardType="numeric"
-            maxLength={15}
-            placeholder="Dial *#06# to get your 15-digit IMEI"
-            placeholderTextColor={COLORS.textMuted}
-            style={styles.input}
-          />
-          <Text style={styles.helperText}>
-            Your full IMEI is kept private and verified before listing goes live.
-          </Text>
+            <Icon name="chevron-down" size={20} color={COLORS.textSecondary} />
+          </TouchableOpacity>
         </View>
 
-        {/* Sunday Night Live Bid Option + Price */}
+        {/* 5. Photos (Up to 5 Photos at the bottom) */}
         <View style={styles.card}>
-          <View style={styles.auctionBanner}>
-            <View style={{ flex: 1, paddingRight: 10 }}>
-              <View style={styles.auctionTitleRow}>
-                <Icon name="gavel" size={16} color={COLORS.accent} />
-                <Text style={styles.auctionTitle}>
-                  Sunday Night Live Bidding
-                </Text>
-              </View>
-              <Text style={styles.auctionSub}>
-                Let live buyers bid on your iPhone every Sunday at 9:00 PM!
-              </Text>
-            </View>
-            <Switch
-              value={isSundayAuction}
-              onValueChange={setIsSundayAuction}
-              trackColor={{ false: COLORS.border, true: COLORS.primary }}
-              thumbColor="#FFFFFF"
-            />
+          <View style={styles.photosHead}>
+            <Text style={styles.sectionTitle}>5. Phone Photos</Text>
+            <Text style={styles.photoCount}>
+              {photos.length}/{MAX_PHOTOS} added
+            </Text>
           </View>
-
-          <Text style={[styles.label, { marginTop: SPACING.md }]}>
-            {isSundayAuction ? 'Starting Bid Price ($)' : 'Selling Price ($)'}
+          <Text style={styles.helperText}>
+            Add up to 5 clear photos (front, back, sides &amp; battery health screen)
           </Text>
-          <TextInput
-            value={price}
-            onChangeText={t => setPrice(t.replace(/[^0-9]/g, ''))}
-            keyboardType="numeric"
-            placeholder={isSundayAuction ? 'e.g. 650' : 'e.g. 850'}
-            placeholderTextColor={COLORS.textMuted}
-            style={styles.input}
-          />
 
-          <Text style={[styles.label, { marginTop: SPACING.md }]}>
-            Condition Notes &amp; Box Details
-          </Text>
-          <TextInput
-            value={description}
-            onChangeText={setDescription}
-            multiline
-            numberOfLines={3}
-            placeholder="Original box, cable, Face ID / True Tone working..."
-            placeholderTextColor={COLORS.textMuted}
-            style={[styles.input, styles.textArea]}
-          />
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.photosRow}>
+            {photos.map((uri, idx) => (
+              <View key={`${uri}-${idx}`} style={styles.photoThumbWrap}>
+                <Image source={{ uri }} style={styles.photoThumb} />
+                <TouchableOpacity
+                  onPress={() => removePhoto(idx)}
+                  style={styles.removePhotoBtn}>
+                  <Icon name="close" size={13} color="#FFFFFF" />
+                </TouchableOpacity>
+              </View>
+            ))}
+
+            {photos.length < MAX_PHOTOS && (
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={handlePickPhotos}
+                style={styles.addPhotoSlot}>
+                <Icon
+                  name="camera-plus-outline"
+                  size={26}
+                  color={COLORS.primary}
+                />
+                <Text style={styles.addPhotoText}>Add Photo</Text>
+              </TouchableOpacity>
+            )}
+          </ScrollView>
         </View>
 
         <TouchableOpacity
@@ -341,10 +640,82 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
           <Text style={styles.submitText}>
             {isSundayAuction
               ? 'Submit to Sunday Live Auction'
-              : 'Publish iPhone Listing'}
+              : 'Publish Phone Ad'}
           </Text>
         </TouchableOpacity>
       </ScrollView>
+
+      {/* Brand Picker Modal */}
+      <Modal
+        visible={brandDropdownOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setBrandDropdownOpen(false)}>
+        <TouchableOpacity
+          activeOpacity={1}
+          onPress={() => setBrandDropdownOpen(false)}
+          style={styles.modalOverlay}>
+          <View style={styles.modalSheet}>
+            <Text style={styles.modalTitle}>Select Brand</Text>
+            {BRAND_OPTIONS.map(b => (
+              <TouchableOpacity
+                key={b}
+                onPress={() => {
+                  setBrandName(b);
+                  setBrandDropdownOpen(false);
+                }}
+                style={styles.modalItem}>
+                <Text
+                  style={[
+                    styles.modalItemText,
+                    brandName === b && { color: COLORS.primary, fontWeight: '900' },
+                  ]}>
+                  {b}
+                </Text>
+                {brandName === b && (
+                  <Icon name="check" size={18} color={COLORS.primary} />
+                )}
+              </TouchableOpacity>
+            ))}
+          </View>
+        </TouchableOpacity>
+      </Modal>
+
+      {/* Warranty Picker Modal */}
+      <Modal
+        visible={warrantyDropdownOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setWarrantyDropdownOpen(false)}>
+        <TouchableOpacity
+          activeOpacity={1}
+          onPress={() => setWarrantyDropdownOpen(false)}
+          style={styles.modalOverlay}>
+          <View style={styles.modalSheet}>
+            <Text style={styles.modalTitle}>Select Warranty</Text>
+            {WARRANTY_OPTIONS.map(w => (
+              <TouchableOpacity
+                key={w}
+                onPress={() => {
+                  setWarranty(w);
+                  setWarrantyDropdownOpen(false);
+                }}
+                style={styles.modalItem}>
+                <Text
+                  style={[
+                    styles.modalItemText,
+                    warranty === w && { color: COLORS.primary, fontWeight: '900' },
+                  ]}>
+                  {w}
+                </Text>
+                {warranty === w && (
+                  <Icon name="check" size={18} color={COLORS.primary} />
+                )}
+              </TouchableOpacity>
+            ))}
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </KeyboardAvoidingView>
   );
 };
@@ -387,7 +758,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: SPACING.lg,
     gap: SPACING.md,
-    paddingBottom: 40,
+    paddingBottom: 44,
   },
   card: {
     backgroundColor: COLORS.surface,
@@ -395,11 +766,163 @@ const styles = StyleSheet.create({
     padding: SPACING.lg,
     ...SHADOWS.card,
   },
+  sectionTitle: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: COLORS.primary,
+    marginBottom: SPACING.md,
+  },
   label: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '800',
     color: COLORS.textPrimary,
-    marginBottom: SPACING.sm,
+    marginBottom: 6,
+  },
+  comboBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.background,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    overflow: 'hidden',
+  },
+  comboInput: {
+    flex: 1,
+    paddingHorizontal: 14,
+    height: 44,
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  dropdownTrigger: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    backgroundColor: COLORS.primaryLight,
+    height: 44,
+    paddingHorizontal: 12,
+    borderLeftWidth: 1,
+    borderLeftColor: COLORS.border,
+  },
+  dropdownTriggerText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: COLORS.primary,
+  },
+  quickChipsRow: {
+    gap: 8,
+    paddingVertical: SPACING.sm,
+  },
+  chipsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  chip: {
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.background,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  chipActive: {
+    backgroundColor: COLORS.secondary,
+    borderColor: COLORS.secondary,
+  },
+  chipText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+  },
+  chipTextActive: {
+    color: COLORS.textOnDark,
+  },
+  imeiHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: SPACING.sm,
+    marginBottom: 6,
+  },
+  imeiBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: RADIUS.full,
+  },
+  input: {
+    backgroundColor: COLORS.background,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: 14,
+    height: 44,
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+  },
+  textArea: {
+    height: 86,
+    paddingTop: 12,
+    textAlignVertical: 'top',
+  },
+  row2: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+    marginTop: SPACING.md,
+    alignItems: 'flex-start',
+  },
+  priceRow: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+    alignItems: 'center',
+  },
+  negBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 44,
+    paddingHorizontal: 12,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.background,
+  },
+  negBtnActive: {
+    borderColor: COLORS.success,
+    backgroundColor: COLORS.successLight,
+  },
+  negText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: COLORS.textSecondary,
+  },
+  auctionBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.secondary,
+    padding: SPACING.md,
+    borderRadius: RADIUS.md,
+    marginTop: SPACING.md,
+  },
+  auctionTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  auctionTitle: {
+    color: COLORS.textOnDark,
+    fontSize: 14,
+    fontWeight: '900',
+  },
+  auctionSub: {
+    color: '#CBD5E1',
+    fontSize: 11,
+    marginTop: 3,
   },
   conditionRow: {
     flexDirection: 'row',
@@ -430,87 +953,108 @@ const styles = StyleSheet.create({
     color: COLORS.primary,
     fontWeight: '800',
   },
-  chipsWrap: {
+  checkGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: SPACING.sm,
   },
-  chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: RADIUS.full,
-    backgroundColor: COLORS.background,
+  checkBox: {
+    width: '48.5%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+    borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.border,
+    backgroundColor: COLORS.background,
   },
-  chipActive: {
-    backgroundColor: COLORS.secondary,
-    borderColor: COLORS.secondary,
+  checkBoxActive: {
+    borderColor: COLORS.flashRed,
+    backgroundColor: '#FFF1F2',
   },
-  chipText: {
-    fontSize: 12,
+  checkText: {
+    fontSize: 11,
     fontWeight: '700',
     color: COLORS.textSecondary,
+    flex: 1,
   },
-  chipTextActive: {
-    color: COLORS.textOnDark,
+  checkTextActive: {
+    color: COLORS.flashRed,
+    fontWeight: '800',
   },
-  imeiHead: {
+  dropdownBox: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: SPACING.sm,
-  },
-  imeiBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: RADIUS.full,
-  },
-  input: {
     backgroundColor: COLORS.background,
     borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.border,
     paddingHorizontal: 14,
-    height: 44,
+    height: 46,
+  },
+  dropdownBoxText: {
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '700',
     color: COLORS.textPrimary,
   },
-  textArea: {
-    height: 86,
-    paddingTop: 12,
-    textAlignVertical: 'top',
+  photosHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  photoCount: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: COLORS.primary,
   },
   helperText: {
     fontSize: 11,
     color: COLORS.textMuted,
-    marginTop: 6,
+    marginBottom: SPACING.md,
   },
-  auctionBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.secondary,
-    padding: SPACING.md,
+  photosRow: {
+    gap: SPACING.sm,
+    paddingVertical: 4,
+  },
+  photoThumbWrap: {
+    position: 'relative',
+  },
+  photoThumb: {
+    width: 84,
+    height: 84,
     borderRadius: RADIUS.md,
+    backgroundColor: COLORS.background,
   },
-  auctionTitleRow: {
-    flexDirection: 'row',
+  removePhotoBtn: {
+    position: 'absolute',
+    top: -6,
+    right: -6,
+    width: 22,
+    height: 22,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.flashRed,
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'center',
   },
-  auctionTitle: {
-    color: COLORS.textOnDark,
-    fontSize: 14,
-    fontWeight: '900',
+  addPhotoSlot: {
+    width: 84,
+    height: 84,
+    borderRadius: RADIUS.md,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: COLORS.primary,
+    backgroundColor: COLORS.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
   },
-  auctionSub: {
-    color: '#CBD5E1',
+  addPhotoText: {
     fontSize: 11,
-    marginTop: 3,
+    fontWeight: '800',
+    color: COLORS.primary,
   },
   submitBtn: {
     flexDirection: 'row',
@@ -527,5 +1071,35 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '900',
   },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(11, 17, 32, 0.5)',
+    justifyContent: 'center',
+    padding: SPACING.xl,
+  },
+  modalSheet: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.lg,
+    ...SHADOWS.elevated,
+  },
+  modalTitle: {
+    fontSize: 17,
+    fontWeight: '900',
+    color: COLORS.textPrimary,
+    marginBottom: SPACING.sm,
+  },
+  modalItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.borderLight,
+  },
+  modalItemText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+  },
 });
-
