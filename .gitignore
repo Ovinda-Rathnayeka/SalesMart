@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.expo/
+.env
+*.log
+frontend/android/build/
+frontend/android/app/build/
+frontend/ios/Pods/
+frontend/ios/build/
+

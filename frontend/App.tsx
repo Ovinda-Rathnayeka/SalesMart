@@ -1,0 +1,198 @@
+import React, { useState } from 'react';
+import { StatusBar, StyleSheet, View } from 'react-native';
+import { NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { BottomTabBar, TabKey } from './src/components/BottomTabBar';
+import { ToastBanner } from './src/components/ToastBanner';
+import { AccountScreen } from './src/screens/AccountScreen';
+import { CategoriesScreen } from './src/screens/CategoriesScreen';
+import { ChatScreen } from './src/screens/ChatScreen';
+import { HomeScreen } from './src/screens/HomeScreen';
+import { LiveBidScreen } from './src/screens/LiveBidScreen';
+import { MessagesListScreen } from './src/screens/MessagesListScreen';
+import { MyAdsScreen } from './src/screens/MyAdsScreen';
+import { ProductDetailScreen } from './src/screens/ProductDetailScreen';
+import { RequestsScreen } from './src/screens/RequestsScreen';
+import { SearchScreen } from './src/screens/SearchScreen';
+import { SellPhoneScreen } from './src/screens/SellPhoneScreen';
+import { WishlistScreen } from './src/screens/WishlistScreen';
+import { StoreProvider, useStore } from './src/state/StoreContext';
+import { COLORS } from './src/theme/tokens';
+import { AdStatus, Product } from './src/types/store';
+
+type RootStackParamList = {
+  MainTabs: undefined;
+  ProductDetail: { product: Product };
+  Search: undefined;
+  SellPhone: undefined;
+  Saved: undefined;
+  Account: undefined;
+  Chat: { conversationId: string };
+  MyAds: { status: AdStatus };
+};
+
+const Stack = createNativeStackNavigator<RootStackParamList>();
+
+function MainTabsContainer({ navigation }: { navigation: any }) {
+  const [activeTab, setActiveTab] = useState<TabKey>('home');
+  const { openOrCreateChat } = useStore();
+
+  const openProduct = (product: Product) => {
+    navigation.navigate('ProductDetail', { product });
+  };
+
+  const handleOpenChat = (peerName: string, contextTitle: string) => {
+    const conversationId = openOrCreateChat(peerName, contextTitle);
+    navigation.navigate('Chat', { conversationId });
+  };
+
+  return (
+    <View style={styles.container}>
+      <StatusBar
+        barStyle={
+          activeTab === 'home' ||
+          activeTab === 'live_bid' ||
+          activeTab === 'requests'
+            ? 'light-content'
+            : 'dark-content'
+        }
+      />
+
+      <View style={styles.content}>
+        {activeTab === 'home' && (
+          <HomeScreen
+            onOpenSearch={() => navigation.navigate('Search')}
+            onOpenProduct={openProduct}
+            onOpenSaved={() => navigation.navigate('Saved')}
+            onOpenLiveBid={() => setActiveTab('live_bid')}
+            onOpenExplore={() => setActiveTab('explore')}
+            onOpenAccount={() => navigation.navigate('Account')}
+          />
+        )}
+        {activeTab === 'explore' && (
+          <CategoriesScreen onOpenProduct={openProduct} />
+        )}
+        {activeTab === 'live_bid' && <LiveBidScreen />}
+        {activeTab === 'requests' && (
+          <RequestsScreen onOpenChat={handleOpenChat} />
+        )}
+        {activeTab === 'messages' && (
+          <MessagesListScreen
+            onSelectConversation={conversationId =>
+              navigation.navigate('Chat', { conversationId })
+            }
+          />
+        )}
+      </View>
+
+      <BottomTabBar
+        activeTab={activeTab}
+        onChangeTab={setActiveTab}
+        onPressSell={() => navigation.navigate('SellPhone')}
+      />
+    </View>
+  );
+}
+
+export default function App() {
+  return (
+    <SafeAreaProvider>
+      <StoreProvider>
+        <NavigationContainer>
+          <Stack.Navigator
+            screenOptions={{
+              headerShown: false,
+              animation: 'slide_from_right',
+            }}>
+            <Stack.Screen name="MainTabs" component={MainTabsContainer} />
+            <Stack.Screen name="Search">
+              {({ navigation }) => (
+                <SearchScreen
+                  onBack={() => navigation.goBack()}
+                  onOpenProduct={product =>
+                    navigation.navigate('ProductDetail', { product })
+                  }
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="ProductDetail">
+              {({ navigation, route }) => {
+                const { openOrCreateChat } = useStore();
+                return (
+                  <ProductDetailScreen
+                    product={route.params.product}
+                    onBack={() => navigation.goBack()}
+                    onSelectProduct={p =>
+                      navigation.push('ProductDetail', { product: p })
+                    }
+                    onOpenChat={(peerName, contextTitle) => {
+                      const conversationId = openOrCreateChat(
+                        peerName,
+                        contextTitle,
+                      );
+                      navigation.navigate('Chat', { conversationId });
+                    }}
+                  />
+                );
+              }}
+            </Stack.Screen>
+            <Stack.Screen name="Chat">
+              {({ navigation, route }) => (
+                <ChatScreen
+                  conversationId={route.params.conversationId}
+                  onBack={() => navigation.goBack()}
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="Account">
+              {({ navigation }) => (
+                <AccountScreen
+                  onOpenAds={status => navigation.navigate('MyAds', { status })}
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="MyAds">
+              {({ navigation, route }) => (
+                <MyAdsScreen
+                  initialStatus={route.params.status}
+                  onBack={() => navigation.goBack()}
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen
+              name="SellPhone"
+              options={{ animation: 'slide_from_bottom' }}>
+              {({ navigation }) => (
+                <SellPhoneScreen
+                  onClose={() => navigation.goBack()}
+                  onSuccess={() => navigation.goBack()}
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="Saved">
+              {({ navigation }) => (
+                <WishlistScreen
+                  onOpenProduct={product =>
+                    navigation.navigate('ProductDetail', { product })
+                  }
+                />
+              )}
+            </Stack.Screen>
+          </Stack.Navigator>
+        </NavigationContainer>
+        <ToastBanner />
+      </StoreProvider>
+    </SafeAreaProvider>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+  },
+  content: {
+    flex: 1,
+  },
+});
