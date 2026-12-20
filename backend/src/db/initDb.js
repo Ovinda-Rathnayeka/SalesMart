@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const mysql = require('mysql2/promise');
+const seedCatalog = require('./seedCatalog');
 
 async function initDb() {
   const dbName = process.env.DB_NAME || 'salesmart_db';
@@ -31,6 +32,41 @@ async function initDb() {
     for (const stmt of statements) {
       await connection.query(stmt);
     }
+
+    const [cols] = await connection.query(
+      `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'mobile_ads'
+       AND COLUMN_NAME IN ('brand_id', 'model_id')`,
+      [dbName],
+    );
+    const existingCols = new Set(cols.map(c => c.COLUMN_NAME));
+    if (!existingCols.has('brand_id')) {
+      await connection.query(
+        `ALTER TABLE mobile_ads
+         ADD COLUMN brand_id INT UNSIGNED NULL AFTER user_id,
+         ADD INDEX idx_mobile_ads_brand (brand_id),
+         ADD CONSTRAINT fk_mobile_ads_brand FOREIGN KEY (brand_id) REFERENCES phone_brands(brand_id) ON DELETE SET NULL`,
+      );
+    }
+    if (!existingCols.has('model_id')) {
+      await connection.query(
+        `ALTER TABLE mobile_ads
+         ADD COLUMN model_id INT UNSIGNED NULL AFTER brand_id,
+         ADD INDEX idx_mobile_ads_model_id (model_id),
+         ADD CONSTRAINT fk_mobile_ads_model FOREIGN KEY (model_id) REFERENCES phone_models(model_id) ON DELETE SET NULL`,
+      );
+    }
+
+    const [[{ cnt }]] = await connection.query(
+      'SELECT COUNT(*) AS cnt FROM phone_brands',
+    );
+    if (cnt === 0) {
+      const seeded = await seedCatalog(connection);
+      console.log(
+        `Seeded phone catalog: ${seeded.brandsCount} brands, ${seeded.modelsCount} models`,
+      );
+    }
+
     console.log(`MySQL database "${dbName}" and schema initialized successfully`);
   } finally {
     await connection.end();

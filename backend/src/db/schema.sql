@@ -17,9 +17,32 @@ CREATE TABLE IF NOT EXISTS users (
   INDEX idx_users_type_status (user_type, status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS phone_brands (
+  brand_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(80) NOT NULL UNIQUE,
+  is_popular BOOLEAN NOT NULL DEFAULT FALSE,
+  sort_order SMALLINT UNSIGNED NOT NULL DEFAULT 100,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_phone_brands_order (is_popular DESC, sort_order ASC, name ASC)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS phone_models (
+  model_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  brand_id INT UNSIGNED NOT NULL,
+  name VARCHAR(150) NOT NULL,
+  released_year SMALLINT UNSIGNED NULL,
+  is_popular BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_phone_models_brand FOREIGN KEY (brand_id) REFERENCES phone_brands(brand_id) ON DELETE CASCADE,
+  UNIQUE KEY uq_brand_model (brand_id, name),
+  INDEX idx_phone_models_brand_pop (brand_id, is_popular DESC, released_year DESC, name ASC)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS mobile_ads (
   ad_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   user_id INT UNSIGNED NOT NULL,
+  brand_id INT UNSIGNED NULL,
+  model_id INT UNSIGNED NULL,
   brand_name VARCHAR(60) NOT NULL DEFAULT 'Apple',
   model VARCHAR(100) NOT NULL,
   title VARCHAR(180) NOT NULL,
@@ -45,8 +68,12 @@ CREATE TABLE IF NOT EXISTS mobile_ads (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_mobile_ads_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+  CONSTRAINT fk_mobile_ads_brand FOREIGN KEY (brand_id) REFERENCES phone_brands(brand_id) ON DELETE SET NULL,
+  CONSTRAINT fk_mobile_ads_model FOREIGN KEY (model_id) REFERENCES phone_models(model_id) ON DELETE SET NULL,
   INDEX idx_mobile_ads_status_cond (ad_status, condition_type),
   INDEX idx_mobile_ads_price (price),
+  INDEX idx_mobile_ads_brand (brand_id),
+  INDEX idx_mobile_ads_model_id (model_id),
   INDEX idx_mobile_ads_model (model)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

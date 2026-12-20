@@ -27,6 +27,7 @@ type RootStackParamList = {
   Search: undefined;
   SellPhone: undefined;
   Saved: undefined;
+  Messages: undefined;
   Account: undefined;
   Chat: { conversationId: string };
   MyAds: { status: AdStatus };
@@ -65,6 +66,7 @@ function MainTabsContainer({ navigation }: { navigation: any }) {
             onOpenSearch={() => navigation.navigate('Search')}
             onOpenProduct={openProduct}
             onOpenSaved={() => navigation.navigate('Saved')}
+            onOpenMessages={() => navigation.navigate('Messages')}
             onOpenLiveBid={() => setActiveTab('live_bid')}
             onOpenExplore={() => setActiveTab('explore')}
             onOpenAccount={() => navigation.navigate('Account')}
@@ -76,13 +78,6 @@ function MainTabsContainer({ navigation }: { navigation: any }) {
         {activeTab === 'live_bid' && <LiveBidScreen />}
         {activeTab === 'requests' && (
           <RequestsScreen onOpenChat={handleOpenChat} />
-        )}
-        {activeTab === 'messages' && (
-          <MessagesListScreen
-            onSelectConversation={conversationId =>
-              navigation.navigate('Chat', { conversationId })
-            }
-          />
         )}
       </View>
 
@@ -136,6 +131,16 @@ export default function App() {
                   />
                 );
               }}
+            </Stack.Screen>
+            <Stack.Screen name="Messages">
+              {({ navigation }) => (
+                <MessagesListScreen
+                  onBack={() => navigation.goBack()}
+                  onSelectConversation={conversationId =>
+                    navigation.navigate('Chat', { conversationId })
+                  }
+                />
+              )}
             </Stack.Screen>
             <Stack.Screen name="Chat">
               {({ navigation, route }) => (

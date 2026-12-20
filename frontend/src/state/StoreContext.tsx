@@ -35,6 +35,8 @@ export interface NewRequestInput {
 }
 
 export interface NewListingInput {
+  brandId?: number | null;
+  modelId?: number | null;
   brandName: string;
   model: string;
   title?: string;
@@ -580,6 +582,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
             }
             await api.createPhoneAd(
               {
+                brand_id: input.brandId ?? null,
+                model_id: input.modelId ?? null,
                 brand_name: input.brandName || 'Apple',
                 model: input.model,
                 title,

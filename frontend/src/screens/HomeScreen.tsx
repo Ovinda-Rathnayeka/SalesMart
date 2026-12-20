@@ -21,6 +21,7 @@ interface HomeScreenProps {
   onOpenSearch: () => void;
   onOpenProduct: (product: Product) => void;
   onOpenSaved: () => void;
+  onOpenMessages: () => void;
   onOpenLiveBid: () => void;
   onOpenExplore: () => void;
   onOpenAccount: () => void;
@@ -30,6 +31,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenSearch,
   onOpenProduct,
   onOpenSaved,
+  onOpenMessages,
   onOpenLiveBid,
   onOpenExplore,
   onOpenAccount,
@@ -41,6 +43,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     selectedCategory,
     setSelectedCategory,
     wishlist,
+    conversations,
   } = useStore();
 
   const flashDeals = useMemo(
@@ -172,6 +175,23 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               {wishlist.length > 0 && (
                 <View style={styles.cartBadge}>
                   <Text style={styles.cartBadgeText}>{wishlist.length}</Text>
+                </View>
+              )}
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={onOpenMessages}
+              activeOpacity={0.85}
+              style={styles.cartHeaderBtn}>
+              <Icon
+                name="message-text-outline"
+                size={22}
+                color={COLORS.textOnPrimary}
+              />
+              {conversations.length > 0 && (
+                <View style={styles.cartBadge}>
+                  <Text style={styles.cartBadgeText}>
+                    {conversations.length > 99 ? '99+' : conversations.length}
+                  </Text>
                 </View>
               )}
             </TouchableOpacity>

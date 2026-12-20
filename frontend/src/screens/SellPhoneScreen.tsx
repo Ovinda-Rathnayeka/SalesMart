@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Image,
   KeyboardAvoidingView,
@@ -15,6 +15,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import Icon from '@expo/vector-icons/MaterialCommunityIcons';
+import { api } from '../services/api';
 import { useStore } from '../state/StoreContext';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../theme/tokens';
 import { PhoneCondition } from '../types/store';
@@ -23,17 +24,6 @@ interface SellPhoneScreenProps {
   onClose: () => void;
   onSuccess: (wentToAuction: boolean) => void;
 }
-
-const BRAND_OPTIONS = ['Apple', 'Samsung', 'Google', 'Xiaomi', 'OnePlus'];
-
-const IPHONE_MODELS = [
-  'iPhone 16 Pro Max',
-  'iPhone 16 Pro',
-  'iPhone 16',
-  'iPhone 15 Pro Max',
-  'iPhone 15',
-  'iPhone 14 Pro',
-];
 
 const STORAGES = ['128GB', '256GB', '512GB', '1TB'];
 const COLORS_LIST = [
@@ -64,10 +54,90 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
   const { addListing, showToast } = useStore();
 
   // 1. Brand, Model, IMEI
-  const [brandName, setBrandName] = useState('Apple');
-  const [brandDropdownOpen, setBrandDropdownOpen] = useState(false);
-  const [model, setModel] = useState('iPhone 15 Pro Max');
+  const [brandId, setBrandId] = useState<number | null>(null);
+  const [brandName, setBrandName] = useState('');
+  const [brandFocused, setBrandFocused] = useState(false);
+  const [brandLookupError, setBrandLookupError] = useState(false);
+  const [brandSuggestions, setBrandSuggestions] = useState<
+    { brand_id: number | null; name: string }[]
+  >([]);
+  const [modelId, setModelId] = useState<number | null>(null);
+  const [model, setModel] = useState('');
+  const [modelFocused, setModelFocused] = useState(false);
+  const [modelSuggestions, setModelSuggestions] = useState<
+    { model_id: number | null; name: string }[]
+  >([]);
   const [imei, setImei] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    const q = brandName.trim();
+    const timer = setTimeout(() => {
+      api
+        .getPhoneBrands(q || undefined)
+        .then(res => {
+          if (active) {
+            setBrandLookupError(false);
+            const list = (res.brands || []).map(b => ({
+              brand_id: b.brand_id,
+              name: b.name,
+            }));
+            setBrandSuggestions(list);
+            const exact = list.find(
+              b => b.name.toLowerCase() === q.toLowerCase(),
+            );
+            if (exact) {
+              setBrandId(exact.brand_id);
+            }
+          }
+        })
+        .catch(() => {
+          if (active) {
+            setBrandSuggestions([]);
+            setBrandLookupError(true);
+          }
+        });
+    }, 150);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [brandName]);
+
+  useEffect(() => {
+    let active = true;
+    const bq = brandName.trim();
+    if (!bq) {
+      setModelSuggestions([]);
+      return;
+    }
+    const timer = setTimeout(() => {
+      api
+        .getPhoneModels(bq, model.trim(), 20)
+        .then(res => {
+          if (active) {
+            const list = (res.models || []).map(m => ({
+              model_id: m.model_id,
+              name: m.name,
+            }));
+            setModelSuggestions(list);
+            const exact = list.find(
+              m => m.name.toLowerCase() === model.trim().toLowerCase(),
+            );
+            if (exact) {
+              setModelId(exact.model_id);
+            }
+          }
+        })
+        .catch(() => {
+          if (active) setModelSuggestions([]);
+        });
+    }, 150);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [brandName, model]);
 
   // 2. Title, RAM, Storage, Color, Description
   const [title, setTitle] = useState('');
@@ -156,6 +226,8 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
         : Math.min(100, Math.max(50, Number(batteryHealth) || 88));
 
     addListing({
+      brandId,
+      modelId,
       brandName: brandName.trim(),
       model: model.trim(),
       title: title.trim() || undefined,
@@ -202,55 +274,135 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}>
-        {/* 1. Brand Name (Dropdown + Typeable) + Model + IMEI */}
+        {/* 1. Brand Name (Autocomplete Suggestions) + Model + IMEI */}
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>1. Device Identity</Text>
 
-          <Text style={styles.label}>Brand Name (Select or Type)</Text>
-          <View style={styles.comboBox}>
-            <TextInput
-              value={brandName}
-              onChangeText={setBrandName}
-              placeholder="Type brand (e.g. Apple)"
-              placeholderTextColor={COLORS.textMuted}
-              style={styles.comboInput}
-            />
-            <TouchableOpacity
-              onPress={() => setBrandDropdownOpen(true)}
-              style={styles.dropdownTrigger}>
-              <Text style={styles.dropdownTriggerText}>List</Text>
-              <Icon
-                name="chevron-down"
-                size={18}
-                color={COLORS.primary}
-              />
-            </TouchableOpacity>
-          </View>
-
-          <Text style={[styles.label, { marginTop: SPACING.md }]}>Model</Text>
+          <Text style={styles.label}>Brand Name (Search or Type New)</Text>
           <TextInput
-            value={model}
-            onChangeText={setModel}
-            placeholder="e.g. iPhone 15 Pro Max"
+            value={brandName}
+            onFocus={() => setBrandFocused(true)}
+            onBlur={() => setTimeout(() => setBrandFocused(false), 180)}
+            onChangeText={t => {
+              setBrandName(t);
+              setBrandId(null);
+              setModelId(null);
+              setBrandFocused(true);
+            }}
+            placeholder="Search brand (e.g. Samsung, Apple)"
             placeholderTextColor={COLORS.textMuted}
             style={styles.input}
           />
+          {brandFocused && brandSuggestions.length > 0 && (
+            <View style={styles.suggestionBox}>
+              {brandSuggestions.slice(0, 6).map(b => (
+                <TouchableOpacity
+                  key={`${b.brand_id ?? 'f'}-${b.name}`}
+                  onPress={() => {
+                    setBrandId(b.brand_id);
+                    setBrandName(b.name);
+                    setModelId(null);
+                    setModel('');
+                    setBrandFocused(false);
+                  }}
+                  style={styles.suggestionItem}>
+                  <Icon
+                    name="magnify"
+                    size={15}
+                    color={COLORS.textMuted}
+                  />
+                  <Text style={styles.suggestionText}>{b.name}</Text>
+                  {brandName.trim().toLowerCase() === b.name.toLowerCase() && (
+                    <Icon name="check" size={16} color={COLORS.primary} />
+                  )}
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+          {brandFocused &&
+            brandName.trim().length > 0 &&
+            brandSuggestions.length === 0 && (
+              <Text style={styles.newEntryHint}>
+                {brandLookupError
+                  ? 'Backend catalog endpoint not reachable — restart/update backend server'
+                  : `"${brandName.trim()}" will be saved as a new brand`}
+              </Text>
+            )}
+
+          <Text style={[styles.label, { marginTop: SPACING.md }]}>
+            Model (Search {brandName.trim() || 'Phone'} or Type New)
+          </Text>
+          <TextInput
+            value={model}
+            onFocus={() => setModelFocused(true)}
+            onBlur={() => setTimeout(() => setModelFocused(false), 180)}
+            onChangeText={t => {
+              setModel(t);
+              setModelId(null);
+              setModelFocused(true);
+            }}
+            placeholder={`Search ${brandName.trim() || 'phone'} model...`}
+            placeholderTextColor={COLORS.textMuted}
+            style={styles.input}
+          />
+          {modelFocused && modelSuggestions.length > 0 && (
+            <View style={styles.suggestionBox}>
+              {modelSuggestions.slice(0, 6).map(m => (
+                <TouchableOpacity
+                  key={`${m.model_id ?? 'f'}-${m.name}`}
+                  onPress={() => {
+                    setModelId(m.model_id);
+                    setModel(m.name);
+                    setModelFocused(false);
+                  }}
+                  style={styles.suggestionItem}>
+                  <Icon
+                    name="cellphone"
+                    size={15}
+                    color={COLORS.textMuted}
+                  />
+                  <Text style={styles.suggestionText}>{m.name}</Text>
+                  {model.trim().toLowerCase() === m.name.toLowerCase() && (
+                    <Icon name="check" size={16} color={COLORS.primary} />
+                  )}
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+          {modelFocused &&
+            model.trim().length > 0 &&
+            modelSuggestions.length === 0 && (
+              <Text style={styles.newEntryHint}>
+                &ldquo;{model.trim()}&rdquo; will be saved under{' '}
+                {brandName.trim() || 'this brand'}
+              </Text>
+            )}
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.quickChipsRow}>
-            {IPHONE_MODELS.map(m => (
+            {modelSuggestions.slice(0, 10).map(m => (
               <TouchableOpacity
-                key={m}
-                onPress={() => setModel(m)}
-                style={[styles.chip, model === m && styles.chipActive]}>
+                key={`${m.model_id ?? 'f'}-${m.name}`}
+                onPress={() => {
+                  setModel(m.name);
+                  setModelId(m.model_id);
+                  setModelFocused(false);
+                }}
+                style={[
+                  styles.chip,
+                  model.trim().toLowerCase() === m.name.toLowerCase() &&
+                    styles.chipActive,
+                ]}>
                 <Text
                   style={[
                     styles.chipText,
-                    model === m && styles.chipTextActive,
+                    model.trim().toLowerCase() === m.name.toLowerCase() &&
+                      styles.chipTextActive,
                   ]}>
-                  {m}
+                  {m.name}
                 </Text>
               </TouchableOpacity>
             ))}
@@ -645,42 +797,6 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
         </TouchableOpacity>
       </ScrollView>
 
-      {/* Brand Picker Modal */}
-      <Modal
-        visible={brandDropdownOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setBrandDropdownOpen(false)}>
-        <TouchableOpacity
-          activeOpacity={1}
-          onPress={() => setBrandDropdownOpen(false)}
-          style={styles.modalOverlay}>
-          <View style={styles.modalSheet}>
-            <Text style={styles.modalTitle}>Select Brand</Text>
-            {BRAND_OPTIONS.map(b => (
-              <TouchableOpacity
-                key={b}
-                onPress={() => {
-                  setBrandName(b);
-                  setBrandDropdownOpen(false);
-                }}
-                style={styles.modalItem}>
-                <Text
-                  style={[
-                    styles.modalItemText,
-                    brandName === b && { color: COLORS.primary, fontWeight: '900' },
-                  ]}>
-                  {b}
-                </Text>
-                {brandName === b && (
-                  <Icon name="check" size={18} color={COLORS.primary} />
-                )}
-              </TouchableOpacity>
-            ))}
-          </View>
-        </TouchableOpacity>
-      </Modal>
-
       {/* Warranty Picker Modal */}
       <Modal
         visible={warrantyDropdownOpen}
@@ -777,6 +893,35 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: COLORS.textPrimary,
     marginBottom: 6,
+  },
+  suggestionBox: {
+    marginTop: 6,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    overflow: 'hidden',
+  },
+  suggestionItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  suggestionText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  newEntryHint: {
+    marginTop: 5,
+    fontSize: 11,
+    fontWeight: '600',
+    color: COLORS.primary,
   },
   comboBox: {
     flexDirection: 'row',

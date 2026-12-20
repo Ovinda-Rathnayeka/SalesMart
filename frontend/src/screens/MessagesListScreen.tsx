@@ -13,10 +13,12 @@ import { COLORS, RADIUS, SHADOWS, SPACING } from '../theme/tokens';
 
 interface MessagesListScreenProps {
   onSelectConversation: (conversationId: string) => void;
+  onBack?: () => void;
 }
 
 export const MessagesListScreen: React.FC<MessagesListScreenProps> = ({
   onSelectConversation,
+  onBack,
 }) => {
   const insets = useSafeAreaInsets();
   const { conversations } = useStore();
@@ -28,10 +30,29 @@ export const MessagesListScreen: React.FC<MessagesListScreenProps> = ({
           styles.header,
           { paddingTop: Math.max(insets.top, 14) },
         ]}>
-        <Text style={styles.title}>Messages</Text>
-        <Text style={styles.subtitle}>
-          Direct in-app chats with buyers &amp; sellers
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          {onBack && (
+            <TouchableOpacity
+              onPress={onBack}
+              activeOpacity={0.8}
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: RADIUS.full,
+                backgroundColor: COLORS.background,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <Icon name="arrow-left" size={20} color={COLORS.textPrimary} />
+            </TouchableOpacity>
+          )}
+          <View>
+            <Text style={styles.title}>Messages</Text>
+            <Text style={styles.subtitle}>
+              Direct in-app chats with buyers &amp; sellers
+            </Text>
+          </View>
+        </View>
       </View>
 
       {conversations.length === 0 ? (

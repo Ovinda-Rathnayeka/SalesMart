@@ -72,6 +72,29 @@ export const api = {
 
   getPhones: () => apiRequest<{ phones: any[] }>('/api/phones'),
 
+  getPhoneBrands: (search?: string) => {
+    const q = search ? `?search=${encodeURIComponent(search)}` : '';
+    return apiRequest<{
+      brands: { brand_id: number; name: string; is_popular: boolean }[];
+    }>(`/api/phones/brands${q}`);
+  },
+
+  getPhoneModels: (brand: string, search?: string, limit = 60) => {
+    const params = new URLSearchParams();
+    if (brand) params.set('brand', brand);
+    if (search) params.set('search', search);
+    params.set('limit', String(limit));
+    return apiRequest<{
+      models: {
+        model_id: number;
+        name: string;
+        released_year: number | null;
+        is_popular: boolean;
+        brand_name: string;
+      }[];
+    }>(`/api/phones/models?${params.toString()}`);
+  },
+
   getMyAds: (token: string) =>
     apiRequest<{ ads: any[] }>('/api/phones/my-ads', {}, token),
 

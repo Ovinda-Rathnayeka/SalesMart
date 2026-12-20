@@ -1,8 +1,74 @@
 const express = require('express');
+const path = require('path');
 const pool = require('../config/db');
 const { requireAuth } = require('../middleware/auth');
 
 const router = express.Router();
+
+let cachedFallbackCatalog = null;
+const getFallbackCatalog = () => {
+  if (!cachedFallbackCatalog) {
+    cachedFallbackCatalog = require(path.join(
+      __dirname,
+      '..',
+      'data',
+      'phoneCatalog.json',
+    ));
+  }
+  return cachedFallbackCatalog;
+};
+
+const normalizeCatalogName = value => {
+  const cleaned = String(value || '')
+    .trim()
+    .replace(/\s+/g, ' ');
+  if (!cleaned) return '';
+  // If user typed all lowercase (e.g. "samsung" or "galaxy s25"), capitalize words cleanly
+  if (cleaned === cleaned.toLowerCase()) {
+    return cleaned.replace(/\b\w/g, ch => ch.toUpperCase());
+  }
+  return cleaned;
+};
+
+const levenshtein = (a, b) => {
+  const m = a.length;
+  const n = b.length;
+  if (Math.abs(m - n) > 2) return 3;
+  const dp = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    let prev = dp[0];
+    dp[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const temp = dp[j];
+      dp[j] =
+        a[i - 1] === b[j - 1]
+          ? prev
+          : 1 + Math.min(prev, dp[j], dp[j - 1]);
+      prev = temp;
+    }
+  }
+  return dp[n];
+};
+
+const fuzzyMatchScore = (candidate, query) => {
+  const c = candidate.toLowerCase();
+  const q = query.toLowerCase();
+  if (!q) return 0;
+  if (c === q) return 0;
+  if (c.startsWith(q)) return 1;
+  if (c.includes(q)) return 2;
+  if (q.length < 3) return -1;
+
+  // Check edit distance against whole name or individual tokens/prefixes (e.g. "Samung" -> "Samsung")
+  if (levenshtein(c, q) <= 2) return 3;
+  for (const token of c.split(/\s+/)) {
+    const slice = token.slice(0, Math.max(q.length + 1, token.length));
+    if (levenshtein(slice, q) <= 2 || levenshtein(token, q) <= 2) {
+      return 4;
+    }
+  }
+  return -1;
+};
 
 const maskImei = imei => `${imei.slice(0, 6)}••••${imei.slice(-4)}`;
 
@@ -24,6 +90,7 @@ router.get('/', async (req, res) => {
   try {
     const {
       condition,
+      brandId,
       series,
       minPrice,
       maxPrice,
@@ -40,8 +107,12 @@ router.get('/', async (req, res) => {
       where.push('m.condition_type = ?');
       params.push(condition);
     }
+    if (brandId) {
+      where.push('m.brand_id = ?');
+      params.push(Number(brandId));
+    }
     if (series) {
-      where.push('m.model LIKE ?');
+      where.push('COALESCE(pm.name, m.model) LIKE ?');
       params.push(`%iPhone ${series}%`);
     }
     if (minPrice) {
@@ -72,9 +143,14 @@ router.get('/', async (req, res) => {
     if (sort === 'popular') orderBy = 'm.view_count DESC';
 
     const [rows] = await pool.execute(
-      `SELECT m.*, u.username AS seller_name, u.phone AS seller_phone, u.user_type AS seller_type
+      `SELECT m.*,
+              COALESCE(pb.name, m.brand_name) AS brand_name,
+              COALESCE(pm.name, m.model) AS model,
+              u.username AS seller_name, u.phone AS seller_phone, u.user_type AS seller_type
        FROM mobile_ads m
        JOIN users u ON u.user_id = m.user_id
+       LEFT JOIN phone_brands pb ON pb.brand_id = m.brand_id
+       LEFT JOIN phone_models pm ON pm.model_id = m.model_id
        WHERE ${where.join(' AND ')}
        ORDER BY ${orderBy}`,
       params,
@@ -91,7 +167,14 @@ router.get('/', async (req, res) => {
 router.get('/my-ads', requireAuth, async (req, res) => {
   try {
     const [rows] = await pool.execute(
-      `SELECT * FROM mobile_ads WHERE user_id = ? ORDER BY created_at DESC`,
+      `SELECT m.*,
+              COALESCE(pb.name, m.brand_name) AS brand_name,
+              COALESCE(pm.name, m.model) AS model
+       FROM mobile_ads m
+       LEFT JOIN phone_brands pb ON pb.brand_id = m.brand_id
+       LEFT JOIN phone_models pm ON pm.model_id = m.model_id
+       WHERE m.user_id = ?
+       ORDER BY m.created_at DESC`,
       [req.user.user_id],
     );
     return res.json({ ads: rows.map(formatAd) });
@@ -99,6 +182,189 @@ router.get('/my-ads', requireAuth, async (req, res) => {
     console.error('My ads error:', err);
     return res.status(500).json({ error: 'Failed to fetch your ads' });
   }
+});
+
+// GET /api/phones/brands (Case-insensitive & fuzzy search, popular first)
+router.get('/brands', async (req, res) => {
+  const search = String(req.query.search || '').trim();
+  try {
+    const [allRows] = await pool.execute(
+      `SELECT brand_id, name, is_popular, sort_order
+       FROM phone_brands
+       ORDER BY is_popular DESC, sort_order ASC, name ASC`,
+    );
+    if (allRows.length > 0) {
+      const matched = search
+        ? allRows
+            .map(r => ({
+              row: r,
+              score: fuzzyMatchScore(r.name, search),
+            }))
+            .filter(item => item.score >= 0)
+            .sort(
+              (a, b) =>
+                a.score - b.score ||
+                Number(b.row.is_popular) - Number(a.row.is_popular) ||
+                a.row.sort_order - b.row.sort_order ||
+                a.row.name.localeCompare(b.row.name),
+            )
+            .map(item => item.row)
+        : allRows;
+
+      return res.json({
+        brands: matched.slice(0, 30).map(r => ({
+          brand_id: r.brand_id,
+          name: r.name,
+          is_popular: Boolean(r.is_popular),
+        })),
+      });
+    }
+  } catch (err) {
+    console.warn('DB brands lookup failed, using fallback JSON:', err.message);
+  }
+
+  const { brands } = getFallbackCatalog();
+  const filtered = (
+    search
+      ? brands
+          .map(b => ({ b, score: fuzzyMatchScore(b.name, search) }))
+          .filter(x => x.score >= 0)
+          .sort(
+            (a, b) =>
+              a.score - b.score ||
+              Number(b.b.is_popular) - Number(a.b.is_popular) ||
+              a.b.sort_order - b.b.sort_order ||
+              a.b.name.localeCompare(b.b.name),
+          )
+          .map(x => x.b)
+      : [...brands].sort(
+          (a, b) =>
+            Number(b.is_popular) - Number(a.is_popular) ||
+            a.sort_order - b.sort_order ||
+            a.name.localeCompare(b.name),
+        )
+  )
+    .slice(0, 30)
+    .map((b, idx) => ({
+      brand_id: idx + 1,
+      name: b.name,
+      is_popular: Boolean(b.is_popular),
+    }));
+  return res.json({ brands: filtered });
+});
+
+// GET /api/phones/models?brand=Apple&search=15&limit=30
+router.get('/models', async (req, res) => {
+  const brand = String(req.query.brand || '').trim();
+  const search = String(req.query.search || '').trim();
+  const limit = Math.min(Math.max(Number(req.query.limit) || 40, 1), 200);
+
+  try {
+    let matchedBrandId = null;
+    if (brand) {
+      const [bRows] = await pool.execute(
+        'SELECT brand_id, name FROM phone_brands ORDER BY is_popular DESC, sort_order ASC',
+      );
+      const exact = bRows.find(
+        b => b.name.toLowerCase() === brand.toLowerCase(),
+      );
+      if (exact) {
+        matchedBrandId = exact.brand_id;
+      } else {
+        const fuzzy = bRows
+          .map(b => ({ b, score: fuzzyMatchScore(b.name, brand) }))
+          .filter(x => x.score >= 0)
+          .sort((a, b) => a.score - b.score);
+        if (fuzzy.length > 0) {
+          matchedBrandId = fuzzy[0].b.brand_id;
+        } else {
+          return res.json({ models: [] });
+        }
+      }
+    }
+
+    const where = [];
+    const params = [];
+    if (matchedBrandId) {
+      where.push('m.brand_id = ?');
+      params.push(matchedBrandId);
+    }
+    if (search) {
+      where.push('LOWER(m.name) LIKE LOWER(?)');
+      params.push(`%${search}%`);
+    }
+    const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    let [rows] = await pool.execute(
+      `SELECT m.model_id, m.name, m.released_year, m.is_popular, b.name AS brand_name
+       FROM phone_models m
+       JOIN phone_brands b ON b.brand_id = m.brand_id
+       ${whereSql}
+       ORDER BY m.is_popular DESC, m.released_year DESC, m.name ASC
+       LIMIT ${limit}`,
+      params,
+    );
+
+    // Fuzzy fallback when exact substring returns empty for a typo query
+    if (rows.length === 0 && search.length >= 3 && matchedBrandId) {
+      const [brandModels] = await pool.execute(
+        `SELECT m.model_id, m.name, m.released_year, m.is_popular, b.name AS brand_name
+         FROM phone_models m
+         JOIN phone_brands b ON b.brand_id = m.brand_id
+         WHERE m.brand_id = ?
+         ORDER BY m.is_popular DESC, m.released_year DESC, m.name ASC`,
+        [matchedBrandId],
+      );
+      rows = brandModels
+        .map(r => ({ r, score: fuzzyMatchScore(r.name, search) }))
+        .filter(x => x.score >= 0)
+        .sort(
+          (a, b) =>
+            a.score - b.score ||
+            Number(b.r.is_popular) - Number(a.r.is_popular) ||
+            (b.r.released_year || 0) - (a.r.released_year || 0),
+        )
+        .slice(0, limit)
+        .map(x => x.r);
+    }
+
+    if (rows.length > 0 || matchedBrandId) {
+      return res.json({
+        models: rows.map(r => ({
+          model_id: r.model_id,
+          name: r.name,
+          released_year: r.released_year,
+          is_popular: Boolean(r.is_popular),
+          brand_name: r.brand_name,
+        })),
+      });
+    }
+  } catch (err) {
+    console.warn('DB models lookup failed, using fallback JSON:', err.message);
+  }
+
+  const { models } = getFallbackCatalog();
+  const filtered = models
+    .filter(m => {
+      if (brand && fuzzyMatchScore(m.brand, brand) < 0) return false;
+      if (search && fuzzyMatchScore(m.name, search) < 0) return false;
+      return true;
+    })
+    .sort(
+      (a, b) =>
+        (search ? fuzzyMatchScore(a.name, search) - fuzzyMatchScore(b.name, search) : 0) ||
+        Number(b.is_popular) - Number(a.is_popular) ||
+        (b.released_year || 0) - (a.released_year || 0) ||
+        a.name.localeCompare(b.name),
+    )
+    .slice(0, limit)
+    .map((m, idx) => ({
+      model_id: idx + 1,
+      name: m.name,
+      released_year: m.released_year,
+      is_popular: Boolean(m.is_popular),
+      brand_name: m.brand,
+    }));
+  return res.json({ models: filtered });
 });
 
 // GET /api/phones/:id (Single ad details + increment view_count)
@@ -111,9 +377,14 @@ router.get('/:id', async (req, res) => {
     );
 
     const [rows] = await pool.execute(
-      `SELECT m.*, u.username AS seller_name, u.phone AS seller_phone, u.user_type AS seller_type
+      `SELECT m.*,
+              COALESCE(pb.name, m.brand_name) AS brand_name,
+              COALESCE(pm.name, m.model) AS model,
+              u.username AS seller_name, u.phone AS seller_phone, u.user_type AS seller_type
        FROM mobile_ads m
        JOIN users u ON u.user_id = m.user_id
+       LEFT JOIN phone_brands pb ON pb.brand_id = m.brand_id
+       LEFT JOIN phone_models pm ON pm.model_id = m.model_id
        WHERE m.ad_id = ? LIMIT 1`,
       [adId],
     );
@@ -131,6 +402,8 @@ router.get('/:id', async (req, res) => {
 router.post('/', requireAuth, async (req, res) => {
   try {
     const {
+      brand_id = null,
+      model_id = null,
       brand_name = 'Apple',
       model,
       title,
@@ -157,29 +430,117 @@ router.post('/', requireAuth, async (req, res) => {
     if (cleanImei.length !== 15) {
       return res.status(400).json({ error: 'Valid 15-digit IMEI is required' });
     }
-    if (!model || !condition_type || !storage_gb || !color || !price) {
+
+    let resolvedBrandId = brand_id ? Number(brand_id) : null;
+    let resolvedBrandName = normalizeCatalogName(brand_name) || 'Apple';
+    let resolvedModelId = model_id ? Number(model_id) : null;
+    let resolvedModelName = normalizeCatalogName(model);
+
+    if (!resolvedModelName || !condition_type || !storage_gb || !color || !price) {
       return res.status(400).json({ error: 'Missing required phone details' });
+    }
+
+    if (resolvedModelId) {
+      const [mRows] = await pool.execute(
+        `SELECT m.model_id, m.brand_id, m.name AS model_name, b.name AS brand_name
+         FROM phone_models m
+         JOIN phone_brands b ON b.brand_id = m.brand_id
+         WHERE m.model_id = ? LIMIT 1`,
+        [resolvedModelId],
+      );
+      if (mRows.length > 0) {
+        resolvedModelId = mRows[0].model_id;
+        resolvedModelName = mRows[0].model_name;
+        resolvedBrandId = mRows[0].brand_id;
+        resolvedBrandName = mRows[0].brand_name;
+      } else {
+        resolvedModelId = null;
+      }
+    }
+
+    if (resolvedBrandId) {
+      const [bRows] = await pool.execute(
+        'SELECT brand_id, name FROM phone_brands WHERE brand_id = ? LIMIT 1',
+        [resolvedBrandId],
+      );
+      if (bRows.length > 0) {
+        resolvedBrandName = bRows[0].name;
+      } else {
+        resolvedBrandId = null;
+      }
+    }
+
+    // Case-insensitive lookup or auto-insert brand into phone_brands
+    if (!resolvedBrandId && resolvedBrandName) {
+      const [bRows] = await pool.execute(
+        'SELECT brand_id, name FROM phone_brands WHERE LOWER(TRIM(name)) = LOWER(TRIM(?)) LIMIT 1',
+        [resolvedBrandName],
+      );
+      if (bRows.length > 0) {
+        resolvedBrandId = bRows[0].brand_id;
+        resolvedBrandName = bRows[0].name;
+      } else {
+        await pool.execute(
+          'INSERT IGNORE INTO phone_brands (name, is_popular, sort_order) VALUES (?, 0, 100)',
+          [resolvedBrandName],
+        );
+        const [insertedBrand] = await pool.execute(
+          'SELECT brand_id, name FROM phone_brands WHERE LOWER(TRIM(name)) = LOWER(TRIM(?)) LIMIT 1',
+          [resolvedBrandName],
+        );
+        if (insertedBrand.length > 0) {
+          resolvedBrandId = insertedBrand[0].brand_id;
+          resolvedBrandName = insertedBrand[0].name;
+        }
+      }
+    }
+
+    // Case-insensitive lookup or auto-insert model into phone_models
+    if (!resolvedModelId && resolvedBrandId && resolvedModelName) {
+      const [mRows] = await pool.execute(
+        'SELECT model_id, name FROM phone_models WHERE brand_id = ? AND LOWER(TRIM(name)) = LOWER(TRIM(?)) LIMIT 1',
+        [resolvedBrandId, resolvedModelName],
+      );
+      if (mRows.length > 0) {
+        resolvedModelId = mRows[0].model_id;
+        resolvedModelName = mRows[0].name;
+      } else {
+        await pool.execute(
+          'INSERT IGNORE INTO phone_models (brand_id, name, released_year, is_popular) VALUES (?, ?, ?, 0)',
+          [resolvedBrandId, resolvedModelName, new Date().getFullYear()],
+        );
+        const [insertedModel] = await pool.execute(
+          'SELECT model_id, name FROM phone_models WHERE brand_id = ? AND LOWER(TRIM(name)) = LOWER(TRIM(?)) LIMIT 1',
+          [resolvedBrandId, resolvedModelName],
+        );
+        if (insertedModel.length > 0) {
+          resolvedModelId = insertedModel[0].model_id;
+          resolvedModelName = insertedModel[0].name;
+        }
+      }
     }
 
     const finalTitle =
       title && title.trim()
         ? title.trim()
-        : `${model} ${storage_gb}GB (${
+        : `${resolvedModelName} ${storage_gb}GB (${
             condition_type === 'brand_new' ? 'Brand New' : 'Used'
           })`;
     const bh = condition_type === 'brand_new' ? 100 : Number(battery_health);
 
     const [result] = await pool.execute(
       `INSERT INTO mobile_ads
-        (user_id, brand_name, model, title, description, price, negotiate, condition_type,
+        (user_id, brand_id, model_id, brand_name, model, title, description, price, negotiate, condition_type,
          storage_gb, ram_gb, color, battery_health, warranty, imei,
          front_cam_replaced, back_cam_replaced, back_glass_replaced,
          display_replaced, battery_replaced, face_id_working, image_url)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         req.user.user_id,
-        brand_name,
-        model,
+        resolvedBrandId,
+        resolvedModelId,
+        resolvedBrandName,
+        resolvedModelName,
         finalTitle,
         description,
         Number(price),
@@ -203,6 +564,8 @@ router.post('/', requireAuth, async (req, res) => {
 
     return res.status(201).json({
       ad_id: result.insertId,
+      brand_id: resolvedBrandId,
+      model_id: resolvedModelId,
       title: finalTitle,
       imei_masked: maskImei(cleanImei),
     });

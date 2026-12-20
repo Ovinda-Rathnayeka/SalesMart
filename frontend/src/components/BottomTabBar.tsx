@@ -5,7 +5,7 @@ import Icon from '@expo/vector-icons/MaterialCommunityIcons';
 import { useStore } from '../state/StoreContext';
 import { COLORS, RADIUS, SHADOWS } from '../theme/tokens';
 
-export type TabKey = 'home' | 'explore' | 'live_bid' | 'requests' | 'messages';
+export type TabKey = 'home' | 'explore' | 'live_bid' | 'requests';
 
 interface BottomTabBarProps {
   activeTab: TabKey;
@@ -23,33 +23,27 @@ const LEFT_TABS: { key: TabKey; label: string; icon: IconName; activeIcon: IconN
     icon: 'compass-outline',
     activeIcon: 'compass',
   },
+];
+
+const RIGHT_TABS: { key: TabKey; label: string; icon: IconName; activeIcon: IconName }[] = [
   {
     key: 'live_bid',
     label: 'Live Bid',
     icon: 'gavel',
     activeIcon: 'gavel',
   },
-];
-
-const RIGHT_TABS: { key: TabKey; label: string; icon: IconName; activeIcon: IconName }[] = [
   {
     key: 'requests',
     label: 'Requests',
     icon: 'bullhorn-outline',
     activeIcon: 'bullhorn',
   },
-  {
-    key: 'messages',
-    label: 'Chats',
-    icon: 'message-text-outline',
-    activeIcon: 'message-text',
-  },
 ];
 
 export const BottomTabBar: React.FC<BottomTabBarProps> = memo(
   ({ activeTab, onChangeTab, onPressSell }) => {
     const insets = useSafeAreaInsets();
-    const { buyerRequests, conversations, liveAuctions } = useStore();
+    const { buyerRequests, liveAuctions } = useStore();
 
     const renderTab = (tab: {
       key: TabKey;
@@ -58,12 +52,7 @@ export const BottomTabBar: React.FC<BottomTabBarProps> = memo(
       activeIcon: IconName;
     }) => {
       const isActive = activeTab === tab.key;
-      const badgeCount =
-        tab.key === 'requests'
-          ? buyerRequests.length
-          : tab.key === 'messages'
-          ? conversations.length
-          : 0;
+      const badgeCount = tab.key === 'requests' ? buyerRequests.length : 0;
       const isLive = tab.key === 'live_bid' && liveAuctions.length > 0;
 
       return (
