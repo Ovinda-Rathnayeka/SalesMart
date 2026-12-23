@@ -393,7 +393,7 @@ Device Check: Front Cam ${d.frontCam || 'working'}, Back Cam ${d.backCam || 'wor
 Connectivity: ${d.networkSupport || '5G'}, ${d.simType || 'Physical SIM'}, Wi-Fi ${d.wifiWorking ? 'working' : 'not working'}, Bluetooth ${d.bluetoothWorking ? 'working' : 'not working'}.`;
 
     const gemRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
