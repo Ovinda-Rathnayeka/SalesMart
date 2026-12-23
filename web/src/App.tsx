@@ -17,6 +17,7 @@ interface AdminAd {
   seller_email: string;
   seller_phone: string;
   seller_city?: string | null;
+  image_url?: string | null;
   created_at: string;
 }
 
@@ -190,7 +191,23 @@ export function App() {
                   gap: 16,
                   flexWrap: 'wrap',
                 }}>
-                <div style={{ flex: 1, minWidth: 260 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 14, flex: 1, minWidth: 260 }}>
+                  <img
+                    src={
+                      ad.image_url ||
+                      'https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=300&q=80'
+                    }
+                    alt={ad.title}
+                    style={{
+                      width: 80,
+                      height: 80,
+                      borderRadius: 10,
+                      objectFit: 'cover',
+                      border: '1px solid #E2E8F0',
+                      flexShrink: 0,
+                    }}
+                  />
+                  <div style={{ flex: 1 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <strong style={{ fontSize: 16, color: '#0F172A' }}>{ad.title}</strong>
                     <span
@@ -228,6 +245,7 @@ export function App() {
                       Reject Reason: {ad.reject_reason}
                     </div>
                   )}
+                  </div>
                 </div>
 
                 <div style={{ display: 'flex', gap: 8 }}>
