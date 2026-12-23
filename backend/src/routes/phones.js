@@ -1,5 +1,6 @@
 const express = require('express');
 const path = require('path');
+const nodemailer = require('nodemailer');
 const pool = require('../config/db');
 const { requireAuth } = require('../middleware/auth');
 
@@ -370,6 +371,144 @@ router.get('/models', async (req, res) => {
       brand_name: m.brand,
     }));
   return res.json({ models: filtered });
+});
+
+// GET /api/phones/admin/ads?status=pending
+router.get('/admin/ads', async (req, res) => {
+  try {
+    const status = String(req.query.status || '').trim();
+    const where = [];
+    const params = [];
+    if (status && ['pending', 'active', 'rejected', 'deactive', 'deleted'].includes(status)) {
+      where.push('m.ad_status = ?');
+      params.push(status);
+    }
+    const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const [rows] = await pool.execute(
+      `SELECT m.*,
+              COALESCE(pb.name, m.brand_name) AS brand_name,
+              COALESCE(pm.name, m.model) AS model,
+              u.username AS seller_name, u.email AS seller_email,
+              u.phone AS seller_phone, u.city AS seller_city
+       FROM mobile_ads m
+       JOIN users u ON u.user_id = m.user_id
+       LEFT JOIN phone_brands pb ON pb.brand_id = m.brand_id
+       LEFT JOIN phone_models pm ON pm.model_id = m.model_id
+       ${whereSql}
+       ORDER BY m.created_at DESC`,
+      params,
+    );
+    return res.json({ ads: rows.map(formatAd) });
+  } catch (err) {
+    console.error('Admin list ads error:', err);
+    return res.status(500).json({ error: 'Failed to load ads for admin' });
+  }
+});
+
+// PATCH /api/phones/admin/ads/:id/review
+router.patch('/admin/ads/:id/review', async (req, res) => {
+  try {
+    const adId = Number(req.params.id);
+    const { action, reason = '' } = req.body;
+    if (!['approve', 'reject'].includes(action)) {
+      return res.status(400).json({ error: 'action must be approve or reject' });
+    }
+    const cleanReason = String(reason || '').trim();
+    if (action === 'reject' && !cleanReason) {
+      return res.status(400).json({ error: 'Reject reason is required' });
+    }
+
+    const [rows] = await pool.execute(
+      `SELECT m.ad_id, m.title, u.email, u.phone, u.firstname
+       FROM mobile_ads m
+       JOIN users u ON u.user_id = m.user_id
+       WHERE m.ad_id = ? LIMIT 1`,
+      [adId],
+    );
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'Ad not found' });
+    }
+    const ad = rows[0];
+    const nextStatus = action === 'approve' ? 'active' : 'rejected';
+
+    await pool.execute(
+      'UPDATE mobile_ads SET ad_status = ?, reject_reason = ? WHERE ad_id = ?',
+      [nextStatus, action === 'reject' ? cleanReason : null, adId],
+    );
+
+    const subject =
+      action === 'approve'
+        ? `SalesMart: Your ad "${ad.title}" is Approved!`
+        : `SalesMart: Your ad "${ad.title}" was Rejected`;
+    const messageText =
+      action === 'approve'
+        ? `Hi ${ad.firstname || 'Seller'}, great news! Your SalesMart ad "${ad.title}" has been approved and is now live.`
+        : `Hi ${ad.firstname || 'Seller'}, your SalesMart ad "${ad.title}" was rejected. Reason: ${cleanReason}`;
+
+    let emailSent = false;
+    let smsSent = false;
+
+    if (ad.email && process.env.SMTP_USER && process.env.SMTP_PASS) {
+      try {
+        const transporter = nodemailer.createTransport({
+          host: process.env.SMTP_HOST || 'smtp.gmail.com',
+          port: Number(process.env.SMTP_PORT || 587),
+          secure: Number(process.env.SMTP_PORT) === 465,
+          auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+        });
+        await transporter.sendMail({
+          from: process.env.SMTP_FROM || process.env.SMTP_USER,
+          to: ad.email,
+          subject,
+          text: messageText,
+        });
+        emailSent = true;
+      } catch (e) {
+        console.warn('Admin review email failed:', e.message);
+      }
+    }
+
+    if (ad.phone && process.env.TEXTLK_API_TOKEN) {
+      try {
+        const digits = String(ad.phone).replace(/\D/g, '');
+        const recipient =
+          digits.startsWith('0') && digits.length === 10
+            ? `94${digits.slice(1)}`
+            : digits;
+        const smsRes = await fetch(
+          process.env.TEXTLK_API_URL || 'https://app.text.lk/api/v3/sms/send',
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${process.env.TEXTLK_API_TOKEN}`,
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+            },
+            body: JSON.stringify({
+              recipient,
+              sender_id: process.env.TEXTLK_SENDER_ID || 'TextLKDemo',
+              type: 'plain',
+              message: messageText,
+            }),
+          },
+        );
+        if (smsRes.ok) smsSent = true;
+      } catch (e) {
+        console.warn('Admin review SMS failed:', e.message);
+      }
+    }
+
+    return res.json({
+      ok: true,
+      ad_id: adId,
+      ad_status: nextStatus,
+      emailSent,
+      smsSent,
+    });
+  } catch (err) {
+    console.error('Admin review error:', err);
+    return res.status(500).json({ error: 'Failed to review ad' });
+  }
 });
 
 // GET /api/phones/:id (Single ad details + increment view_count)

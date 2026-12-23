@@ -68,6 +68,19 @@ async function initDb() {
       );
     }
 
+    const [rejectCol] = await connection.query(
+      `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'mobile_ads' AND COLUMN_NAME = 'reject_reason'`,
+      [dbName],
+    );
+    if (rejectCol.length === 0) {
+      await connection.query(
+        `ALTER TABLE mobile_ads
+         MODIFY COLUMN ad_status ENUM('pending', 'active', 'deactive', 'rejected', 'deleted') NOT NULL DEFAULT 'pending',
+         ADD COLUMN reject_reason VARCHAR(500) NULL AFTER ad_status`,
+      );
+    }
+
     const [[{ cnt }]] = await connection.query(
       'SELECT COUNT(*) AS cnt FROM phone_brands',
     );

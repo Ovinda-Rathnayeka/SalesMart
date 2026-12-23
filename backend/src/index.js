@@ -1,5 +1,6 @@
 require('dotenv').config();
 const http = require('http');
+const path = require('path');
 const express = require('express');
 const cors = require('cors');
 const { Server } = require('socket.io');
@@ -49,6 +50,12 @@ app.use('/api/auctions', auctionRoutes);
 app.use('/api/requests', requestRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/upload', uploadRoutes);
+
+const adminWebDir = path.join(__dirname, '..', 'admin-web');
+app.use('/admin', express.static(adminWebDir));
+app.get('/admin/*', (_req, res) => {
+  res.sendFile(path.join(adminWebDir, 'index.html'));
+});
 
 const PORT = process.env.PORT || 5000;
 
