@@ -4,6 +4,7 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BottomTabBar, TabKey } from './src/components/BottomTabBar';
+import { SplashScreen } from './src/components/SplashScreen';
 import { ToastBanner } from './src/components/ToastBanner';
 import { AccountScreen } from './src/screens/AccountScreen';
 import { AuthScreen } from './src/screens/AuthScreen';
@@ -98,6 +99,8 @@ function MainTabsContainer({ navigation }: { navigation: any }) {
 }
 
 export default function App() {
+  const [showSplash, setShowSplash] = useState(true);
+
   return (
     <SafeAreaProvider>
       <StoreProvider>
@@ -197,6 +200,7 @@ export default function App() {
             </Stack.Screen>
           </Stack.Navigator>
         </NavigationContainer>
+        {showSplash && <SplashScreen onFinish={() => setShowSplash(false)} />}
         <ToastBanner />
       </StoreProvider>
     </SafeAreaProvider>

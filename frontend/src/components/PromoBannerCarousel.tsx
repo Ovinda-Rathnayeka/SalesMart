@@ -165,6 +165,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     marginTop: 10,
+    marginBottom: SPACING.md,
   },
   dot: {
     height: 6,

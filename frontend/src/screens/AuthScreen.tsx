@@ -35,11 +35,71 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [username, setUsername] = useState('');
   const [firstname, setFirstname] = useState('');
   const [lastname, setLastname] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+
+  const [usernameAvail, setUsernameAvail] = useState<boolean | null>(null);
+  const [emailAvail, setEmailAvail] = useState<boolean | null>(null);
+  const [phoneAvail, setPhoneAvail] = useState<boolean | null>(null);
+
+  const hasSpecialChar = /[!@#$%^&*(),.?":{}|<>_\-+=[\]\\/;'`~]/.test(
+    password,
+  );
+  const isPasswordValid = password.length >= 6 && hasSpecialChar;
+  const passwordsMatch =
+    confirmPassword.length > 0 && password === confirmPassword;
+
+  useEffect(() => {
+    if (mode !== 'register') return;
+    const u = username.trim();
+    if (u.length < 3) {
+      setUsernameAvail(null);
+      return;
+    }
+    const t = setTimeout(() => {
+      api
+        .checkAvailability({ username: u })
+        .then(r => setUsernameAvail(r.usernameAvailable))
+        .catch(() => setUsernameAvail(null));
+    }, 300);
+    return () => clearTimeout(t);
+  }, [username, mode]);
+
+  useEffect(() => {
+    if (mode !== 'register') return;
+    const e = email.trim();
+    if (!e.includes('@')) {
+      setEmailAvail(null);
+      return;
+    }
+    const t = setTimeout(() => {
+      api
+        .checkAvailability({ email: e })
+        .then(r => setEmailAvail(r.emailAvailable))
+        .catch(() => setEmailAvail(null));
+    }, 300);
+    return () => clearTimeout(t);
+  }, [email, mode]);
+
+  useEffect(() => {
+    if (mode !== 'register') return;
+    const p = phone.trim();
+    if (p.length < 9) {
+      setPhoneAvail(null);
+      return;
+    }
+    const t = setTimeout(() => {
+      api
+        .checkAvailability({ phone: p })
+        .then(r => setPhoneAvail(r.phoneAvailable))
+        .catch(() => setPhoneAvail(null));
+    }, 300);
+    return () => clearTimeout(t);
+  }, [phone, mode]);
 
   const [otpStep, setOtpStep] = useState(false);
   const [otpCode, setOtpCode] = useState('');
@@ -58,17 +118,25 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       !lastname.trim() ||
       !email.trim() ||
       !phone.trim() ||
-      password.length < 6
+      !isPasswordValid
     ) {
-      showToast('Fill all required fields (password min 6 chars)');
+      showToast('Password must be 6+ chars with a special character');
+      return;
+    }
+    if (!passwordsMatch) {
+      showToast('Passwords do not match');
+      return;
+    }
+    if (usernameAvail === false || emailAvail === false || phoneAvail === false) {
+      showToast('Username, email, or phone is already registered');
       return;
     }
     setSubmitting(true);
     try {
-      await api.sendOtp(phone.trim());
+      await api.sendOtp({ email: email.trim() });
       setOtpStep(true);
       setResendTimer(60);
-      showToast('OTP sent to your phone');
+      showToast('OTP sent to your email');
     } catch (err: any) {
       showToast(err.message || 'Failed to send OTP');
     } finally {
@@ -101,7 +169,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
     setSubmitting(true);
     try {
-      await api.verifyOtp(phone.trim(), otpCode.trim());
+      await api.verifyOtp({ email: email.trim() }, otpCode.trim());
       const ok = await registerUser({
         username: username.trim(),
         firstname: firstname.trim(),
@@ -209,7 +277,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           ) : otpStep ? (
             <>
               <Text style={styles.label}>
-                Enter 6-digit OTP sent to {phone}
+                Enter 6-digit OTP sent to {email}
               </Text>
               <TextInput
                 value={otpCode}
@@ -223,7 +291,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
                 <TouchableOpacity onPress={() => setOtpStep(false)}>
                   <Text style={{ fontSize: 12, color: COLORS.textSecondary, fontWeight: '700' }}>
-                    Change Phone
+                    Change Email
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -275,6 +343,16 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 autoCapitalize="none"
                 style={styles.input}
               />
+              {usernameAvail !== null && (
+                <Text
+                  style={[
+                    styles.hintText,
+                    { color: usernameAvail ? COLORS.success : COLORS.flashRed },
+                  ]}>
+                  {usernameAvail ? '✓ Username available' : '✕ Username already taken'}
+                </Text>
+              )}
+
               <Text style={styles.label}>Email</Text>
               <TextInput
                 value={email}
@@ -285,6 +363,16 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 autoCapitalize="none"
                 style={styles.input}
               />
+              {emailAvail !== null && (
+                <Text
+                  style={[
+                    styles.hintText,
+                    { color: emailAvail ? COLORS.success : COLORS.flashRed },
+                  ]}>
+                  {emailAvail ? '✓ Email available' : '✕ Email already registered'}
+                </Text>
+              )}
+
               <Text style={styles.label}>Phone Number</Text>
               <TextInput
                 value={phone}
@@ -294,15 +382,59 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 keyboardType="phone-pad"
                 style={styles.input}
               />
-              <Text style={styles.label}>Password (min 6 characters)</Text>
+              {phoneAvail !== null && (
+                <Text
+                  style={[
+                    styles.hintText,
+                    { color: phoneAvail ? COLORS.success : COLORS.flashRed },
+                  ]}>
+                  {phoneAvail ? '✓ Phone available' : '✕ Phone already registered'}
+                </Text>
+              )}
+
+              <Text style={styles.label}>
+                Password (6+ chars &amp; special character)
+              </Text>
               <TextInput
                 value={password}
                 onChangeText={setPassword}
-                placeholder="Create a password"
+                placeholder="e.g. Sales@123"
                 placeholderTextColor={COLORS.textMuted}
                 secureTextEntry
                 style={styles.input}
               />
+              {password.length > 0 && (
+                <Text
+                  style={[
+                    styles.hintText,
+                    { color: isPasswordValid ? COLORS.success : COLORS.flashRed },
+                  ]}>
+                  {isPasswordValid
+                    ? '✓ Strong password'
+                    : '✕ Need 6+ characters & 1 special character (!@#$...)'}
+                </Text>
+              )}
+
+              <Text style={styles.label}>Confirm Password</Text>
+              <TextInput
+                value={confirmPassword}
+                onChangeText={setConfirmPassword}
+                placeholder="Re-enter password"
+                placeholderTextColor={COLORS.textMuted}
+                secureTextEntry
+                style={styles.input}
+              />
+              {confirmPassword.length > 0 && (
+                <Text
+                  style={[
+                    styles.hintText,
+                    { color: passwordsMatch ? COLORS.success : COLORS.flashRed },
+                  ]}>
+                  {passwordsMatch
+                    ? '✓ Passwords match'
+                    : '✕ Passwords do not match'}
+                </Text>
+              )}
             </>
           )}
 
@@ -427,6 +559,11 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     fontSize: 14,
     color: COLORS.textPrimary,
+  },
+  hintText: {
+    fontSize: 11,
+    fontWeight: '700',
+    marginTop: 2,
   },
   submitBtn: {
     marginTop: SPACING.md,

@@ -6,12 +6,10 @@ import React, {
   useMemo,
   useState,
 } from 'react';
-import {
-  INITIAL_BUYER_REQUESTS,
-  INITIAL_LIVE_AUCTIONS,
-  INITIAL_PRODUCTS,
-} from '../data/mockCatalog';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api, ApiUser } from '../services/api';
+
+const AUTH_STORAGE_KEY = '@salesmart_auth_session';
 import {
   AdStatus,
   BuyerRequest,
@@ -170,13 +168,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   const [authToken, setAuthToken] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<ApiUser | null>(null);
-  const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS);
-  const [liveAuctions, setLiveAuctions] = useState<LiveAuctionItem[]>(
-    INITIAL_LIVE_AUCTIONS,
-  );
-  const [buyerRequests, setBuyerRequests] = useState<BuyerRequest[]>(
-    INITIAL_BUYER_REQUESTS,
-  );
+  const [products, setProducts] = useState<Product[]>([]);
+  const [liveAuctions, setLiveAuctions] = useState<LiveAuctionItem[]>([]);
+  const [buyerRequests, setBuyerRequests] = useState<BuyerRequest[]>([]);
   const [conversations, setConversations] = useState<ChatConversation[]>([
     {
       id: 'chat-seed-1',
@@ -273,6 +267,45 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
     }, 2200);
   }, []);
 
+  // Restore persisted user session on app start
+  useEffect(() => {
+    AsyncStorage.getItem(AUTH_STORAGE_KEY)
+      .then(raw => {
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed?.token && parsed?.user) {
+          setAuthToken(parsed.token);
+          setCurrentUser(parsed.user);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  // Poll user's ads to notify in-app when an ad is approved or rejected
+  useEffect(() => {
+    if (!authToken || !currentUser) return;
+    const seenApproved = new Set<string>();
+    const checkAds = async () => {
+      try {
+        const res = await api.getMyAds(authToken);
+        for (const ad of res.ads || []) {
+          const key = String(ad.ad_id);
+          if (ad.ad_status === 'active' && !seenApproved.has(key)) {
+            seenApproved.add(key);
+            showToast(`Ad approved & live: ${ad.title}`);
+            api.getPhones().then(p => {
+              if (p.phones) setProducts(p.phones.map(mapBackendPhone));
+            }).catch(() => {});
+          }
+        }
+      } catch {
+        // ignore network errors
+      }
+    };
+    const interval = setInterval(checkAds, 20000);
+    return () => clearInterval(interval);
+  }, [authToken, currentUser, showToast]);
+
   useEffect(() => {
     let active = true;
     (async () => {
@@ -286,7 +319,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
         }
         if (phonesRes.phones?.length > 0) {
           const dbPhones = phonesRes.phones.map(mapBackendPhone);
-          setProducts([...dbPhones, ...INITIAL_PRODUCTS]);
+          setProducts(dbPhones);
         }
         if (reqRes.requests?.length > 0) {
           const dbReqs: BuyerRequest[] = reqRes.requests.map(r => ({
@@ -301,7 +334,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
             timeAgo: 'Live',
             offersCount: 0,
           }));
-          setBuyerRequests([...dbReqs, ...INITIAL_BUYER_REQUESTS]);
+          setBuyerRequests(dbReqs);
         }
       } catch {
         // Gracefully keep local catalog if offline
@@ -318,6 +351,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
         const res = await api.login(identifier, password);
         setAuthToken(res.token);
         setCurrentUser(res.user);
+        AsyncStorage.setItem(
+          AUTH_STORAGE_KEY,
+          JSON.stringify({ token: res.token, user: res.user }),
+        ).catch(() => {});
         showToast(`Welcome back, ${res.user.firstname}!`);
         try {
           const adsRes = await api.getMyAds(res.token);
@@ -366,6 +403,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
         const res = await api.register(payload);
         setAuthToken(res.token);
         setCurrentUser(res.user);
+        AsyncStorage.setItem(
+          AUTH_STORAGE_KEY,
+          JSON.stringify({ token: res.token, user: res.user }),
+        ).catch(() => {});
         showToast(`Account created! Welcome ${res.user.firstname}`);
         return true;
       } catch (err: any) {
@@ -379,6 +420,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
   const logoutUser = useCallback(() => {
     setAuthToken(null);
     setCurrentUser(null);
+    AsyncStorage.removeItem(AUTH_STORAGE_KEY).catch(() => {});
     showToast('Logged out');
   }, [showToast]);
 

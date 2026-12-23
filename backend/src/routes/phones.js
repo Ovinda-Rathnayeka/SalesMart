@@ -419,7 +419,7 @@ router.patch('/admin/ads/:id/review', async (req, res) => {
     }
 
     const [rows] = await pool.execute(
-      `SELECT m.ad_id, m.title, u.email, u.phone, u.firstname
+      `SELECT m.ad_id, m.user_id, m.title, u.email, u.phone, u.firstname
        FROM mobile_ads m
        JOIN users u ON u.user_id = m.user_id
        WHERE m.ad_id = ? LIMIT 1`,
@@ -496,6 +496,17 @@ router.patch('/admin/ads/:id/review', async (req, res) => {
       } catch (e) {
         console.warn('Admin review SMS failed:', e.message);
       }
+    }
+
+    const io = req.app.get('io');
+    if (io) {
+      io.emit('ad_reviewed', {
+        ad_id: adId,
+        user_id: ad.user_id,
+        title: ad.title,
+        ad_status: nextStatus,
+        reject_reason: action === 'reject' ? cleanReason : null,
+      });
     }
 
     return res.json({

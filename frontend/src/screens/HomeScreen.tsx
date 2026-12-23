@@ -9,7 +9,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '@expo/vector-icons/MaterialCommunityIcons';
-import { FlashDealsSection } from '../components/FlashDealsSection';
 import { ProductCard } from '../components/ProductCard';
 import { PromoBannerCarousel } from '../components/PromoBannerCarousel';
 import { useStore } from '../state/StoreContext';
@@ -42,11 +41,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     conversations,
   } = useStore();
 
-  const flashDeals = useMemo(
-    () => products.filter(p => p.isFlashDeal),
-    [products],
-  );
-
   const filteredProducts = useMemo(() => {
     switch (selectedCategory) {
       case 'brand_new':
@@ -67,7 +61,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       <View>
         <PromoBannerCarousel onSelectCategory={setSelectedCategory} />
 
-        {/* Sunday Night Live Bidding Spotlight */}
+        {/* Sri Lanka's First Live Phone Bidding Platform */}
         <TouchableOpacity
           activeOpacity={0.92}
           onPress={onOpenLiveBid}
@@ -75,27 +69,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <View style={styles.sundayLeft}>
             <View style={styles.livePill}>
               <View style={styles.liveDot} />
-              <Text style={styles.livePillText}>SUNDAY NIGHT LIVE</Text>
+              <Text style={styles.livePillText}>COMING SOON</Text>
             </View>
             <Text style={styles.sundayTitle}>
-              Live iPhone Bidding Arena
+              Sri Lanka&apos;s First Live Phone Bidding Platform
             </Text>
             <Text style={styles.sundaySub}>
-              {liveAuctions.length} iPhones live now • Tap to bid with real buyers
+              ලංකාවේ පළමු සජීවී දුරකථන වෙන්දේසි වේදිකාව • ළඟදීම!
             </Text>
-          </View>
-          <View style={styles.sundayCta}>
-            <Icon name="gavel" size={20} color={COLORS.secondary} />
-            <Text style={styles.sundayCtaText}>Bid</Text>
           </View>
         </TouchableOpacity>
 
-        {selectedCategory === 'all' && flashDeals.length > 0 && (
-          <FlashDealsSection
-            deals={flashDeals}
-            onPressProduct={onOpenProduct}
-          />
-        )}
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>
             {selectedCategory === 'all'
@@ -123,8 +107,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       setSelectedCategory,
       onOpenLiveBid,
       onOpenExplore,
-      liveAuctions.length,
-      flashDeals,
       onOpenProduct,
     ],
   );

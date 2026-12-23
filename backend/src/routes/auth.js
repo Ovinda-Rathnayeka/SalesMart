@@ -69,6 +69,48 @@ const VALID_STATUSES = ['active', 'inactive'];
 const PUBLIC_USER_COLS =
   'user_id, username, firstname, lastname, email, phone, address, city, nic, user_type, status, created_at, updated_at';
 
+// GET /api/auth/check-availability?username=...&email=...&phone=...
+router.get('/check-availability', async (req, res) => {
+  try {
+    const username = String(req.query.username || '').trim();
+    const email = String(req.query.email || '').trim().toLowerCase();
+    const phone = String(req.query.phone || '').trim();
+
+    const result = {
+      usernameAvailable: null,
+      emailAvailable: null,
+      phoneAvailable: null,
+    };
+
+    if (username) {
+      const [rows] = await pool.execute(
+        'SELECT user_id FROM users WHERE LOWER(username) = LOWER(?) LIMIT 1',
+        [username],
+      );
+      result.usernameAvailable = rows.length === 0;
+    }
+    if (email) {
+      const [rows] = await pool.execute(
+        'SELECT user_id FROM users WHERE LOWER(email) = ? LIMIT 1',
+        [email],
+      );
+      result.emailAvailable = rows.length === 0;
+    }
+    if (phone) {
+      const [rows] = await pool.execute(
+        'SELECT user_id FROM users WHERE phone = ? LIMIT 1',
+        [phone],
+      );
+      result.phoneAvailable = rows.length === 0;
+    }
+
+    return res.json(result);
+  } catch (err) {
+    console.error('Check availability error:', err);
+    return res.status(500).json({ error: 'Failed to check availability' });
+  }
+});
+
 // POST /api/auth/send-otp (supports phone SMS via Text.lk or email via SMTP)
 router.post('/send-otp', async (req, res) => {
   try {
@@ -258,7 +300,7 @@ router.post('/login-otp', async (req, res) => {
     const token = jwt.sign(
       { user_id: user.user_id, username: user.username, user_type: user.user_type },
       JWT_SECRET,
-      { expiresIn: process.env.JWT_EXPIRES_IN || '7d' },
+      { expiresIn: process.env.JWT_EXPIRES_IN || '3650d' },
     );
 
     return res.json({ token, user });
@@ -344,7 +386,7 @@ router.post('/register', async (req, res) => {
         user_type: user.user_type,
       },
       JWT_SECRET,
-      { expiresIn: process.env.JWT_EXPIRES_IN || '7d' },
+      { expiresIn: process.env.JWT_EXPIRES_IN || '3650d' },
     );
 
     return res.status(201).json({ token, user });
@@ -399,7 +441,7 @@ router.post('/login', async (req, res) => {
         user_type: safeUser.user_type,
       },
       JWT_SECRET,
-      { expiresIn: process.env.JWT_EXPIRES_IN || '7d' },
+      { expiresIn: process.env.JWT_EXPIRES_IN || '3650d' },
     );
 
     return res.json({ token, user: safeUser });

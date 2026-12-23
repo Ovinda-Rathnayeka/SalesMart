@@ -88,6 +88,22 @@ export const api = {
       body: JSON.stringify({ identifier, otp }),
     }),
 
+  checkAvailability: (params: {
+    username?: string;
+    email?: string;
+    phone?: string;
+  }) => {
+    const q = new URLSearchParams();
+    if (params.username) q.set('username', params.username);
+    if (params.email) q.set('email', params.email);
+    if (params.phone) q.set('phone', params.phone);
+    return apiRequest<{
+      usernameAvailable: boolean | null;
+      emailAvailable: boolean | null;
+      phoneAvailable: boolean | null;
+    }>(`/api/auth/check-availability?${q.toString()}`);
+  },
+
   register: (payload: {
     username: string;
     firstname: string;
