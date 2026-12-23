@@ -732,8 +732,8 @@ router.post('/', requireAuth, async (req, res) => {
         (user_id, brand_id, model_id, brand_name, model, title, description, price, negotiate, condition_type,
          storage_gb, ram_gb, color, battery_health, warranty, imei,
          front_cam_replaced, back_cam_replaced, back_glass_replaced,
-         display_replaced, battery_replaced, face_id_working, image_url)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         display_replaced, battery_replaced, face_id_working, image_url, ad_status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
       [
         req.user.user_id,
         resolvedBrandId,

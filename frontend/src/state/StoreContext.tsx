@@ -127,6 +127,7 @@ const mapBackendPhone = (row: any): Product => ({
   colorFinish: row.color || 'Standard',
   imeiMasked: row.imei_masked || '35••••••0000',
   sellerName: row.seller_name || 'Verified Seller',
+  sellerPhone: row.seller_phone || '',
   sellerCity: row.seller_city || '',
   sellerRating: 4.9,
   price: Number(row.price),

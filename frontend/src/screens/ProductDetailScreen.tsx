@@ -59,11 +59,6 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
       .slice(0, 10);
   }, [products, product.id, product.title, product.condition, product.price]);
 
-  const isWishlisted = wishlist.includes(product.id);
-  const discountPct = Math.round(
-    ((product.originalPrice - product.price) / product.originalPrice) * 100,
-  );
-
   return (
     <View style={styles.container}>
       <ScrollView
@@ -84,42 +79,27 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
             <TouchableOpacity onPress={onBack} style={styles.circleBtn}>
               <Icon name="arrow-left" size={22} color={COLORS.textPrimary} />
             </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => toggleWishlist(product.id)}
-              style={styles.circleBtn}>
-              <Icon
-                name={isWishlisted ? 'heart' : 'heart-outline'}
-                size={22}
-                color={isWishlisted ? COLORS.flashRed : COLORS.textPrimary}
-              />
-            </TouchableOpacity>
           </View>
-          {discountPct > 0 && (
-            <View style={styles.discountTag}>
-              <Text style={styles.discountTagText}>SAVE {discountPct}%</Text>
-            </View>
-          )}
         </View>
 
         {/* Main Info */}
         <View style={styles.card}>
           <View style={styles.brandRow}>
-            <Text style={styles.brand}>
-              Seller: {product.sellerName} ★ {product.sellerRating.toFixed(1)}
-            </Text>
+            <Text style={styles.brand}>Seller: {product.sellerName}</Text>
             <View style={styles.ratingPill}>
-              <Icon name="shield-check" size={14} color={COLORS.success} />
-              <Text style={styles.ratingVal}>IMEI {product.imeiMasked}</Text>
+              <Icon name="map-marker-outline" size={14} color={COLORS.primary} />
+              <Text style={styles.ratingVal}>
+                {product.sellerCity || 'Sri Lanka'}
+              </Text>
             </View>
           </View>
 
           <Text style={styles.title}>{product.title}</Text>
 
           <View style={styles.priceRow}>
-            <Text style={styles.price}>${product.price}</Text>
-            {product.originalPrice > product.price && (
-              <Text style={styles.originalPrice}>${product.originalPrice}</Text>
-            )}
+            <Text style={styles.price}>
+              Rs. {Number(product.price || 0).toLocaleString()}
+            </Text>
             {product.negotiable && (
               <View style={styles.negBadge}>
                 <Text style={styles.negBadgeText}>Negotiable</Text>
@@ -128,11 +108,15 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
           </View>
 
           <View style={styles.trustRow}>
+            {Boolean(product.ramGb) && (
+              <View style={styles.trustChip}>
+                <Icon name="memory" size={15} color={COLORS.primary} />
+                <Text style={styles.trustText}>{product.ramGb}GB RAM</Text>
+              </View>
+            )}
             <View style={styles.trustChip}>
-              <Icon name="truck-fast" size={15} color={COLORS.success} />
-              <Text style={styles.trustText}>
-                {product.freeDelivery ? 'Free Express Delivery' : 'Standard Shipping'}
-              </Text>
+              <Icon name="harddisk" size={15} color={COLORS.primary} />
+              <Text style={styles.trustText}>{product.storage}</Text>
             </View>
             <View style={styles.trustChip}>
               <Icon name="shield-check" size={15} color={COLORS.info} />
@@ -146,8 +130,12 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={() => {
+              if (!product.sellerPhone) {
+                showToast('Seller phone number not available');
+                return;
+              }
               showToast(`Calling ${product.sellerName}...`);
-              Linking.openURL('tel:+94771234567').catch(() => {});
+              Linking.openURL(`tel:${product.sellerPhone}`).catch(() => {});
             }}
             style={styles.callBtn}>
             <Icon name="phone" size={19} color={COLORS.textOnPrimary} />
