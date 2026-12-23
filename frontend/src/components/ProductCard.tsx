@@ -19,7 +19,7 @@ interface ProductCardProps {
 
 export const ProductCard: React.FC<ProductCardProps> = memo(
   ({ product, onPress, width }) => {
-    const { addToCart, toggleWishlist, wishlist } = useStore();
+    const { wishlist } = useStore();
     const isWishlisted = wishlist.includes(product.id);
     const discountPct = Math.round(
       ((product.originalPrice - product.price) / product.originalPrice) * 100,
@@ -58,56 +58,23 @@ export const ProductCard: React.FC<ProductCardProps> = memo(
                 : `USED • ${product.batteryHealth}% BH`}
             </Text>
           </View>
-          <TouchableOpacity
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            onPress={() => toggleWishlist(product.id)}
-            style={styles.heartBtn}>
-            <Icon
-              name={isWishlisted ? 'heart' : 'heart-outline'}
-              size={18}
-              color={isWishlisted ? COLORS.flashRed : COLORS.textSecondary}
-            />
-          </TouchableOpacity>
         </View>
 
         <View style={styles.body}>
-          <Text style={styles.seller}>
-            {product.sellerName} • IMEI ✓
-          </Text>
           <Text numberOfLines={2} style={styles.title}>
             {product.title}
           </Text>
 
-          <View style={styles.ratingRow}>
-            <Icon name="star" size={13} color={COLORS.accent} />
-            <Text style={styles.ratingText}>{product.rating.toFixed(1)}</Text>
-            <Text style={styles.soldText}>{product.colorFinish}</Text>
+          <Text style={styles.price} numberOfLines={1} adjustsFontSizeToFit>
+            Rs. {Number(product.price || 0).toLocaleString()}
+          </Text>
+
+          <View style={styles.deliveryBadge}>
+            <Icon name="map-marker-outline" size={11} color={COLORS.primary} />
+            <Text numberOfLines={1} style={styles.deliveryText}>
+              {product.sellerCity || 'Sri Lanka'}
+            </Text>
           </View>
-
-          <View style={styles.priceRow}>
-            <View>
-              <Text style={styles.price}>${product.price}</Text>
-              {product.originalPrice > product.price && (
-                <Text style={styles.originalPrice}>
-                  ${product.originalPrice}
-                </Text>
-              )}
-            </View>
-
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={() => addToCart(product)}
-              style={styles.addBtn}>
-              <Icon name="cart-plus" size={16} color={COLORS.textOnPrimary} />
-            </TouchableOpacity>
-          </View>
-
-          {product.freeDelivery && (
-            <View style={styles.deliveryBadge}>
-              <Icon name="shield-check" size={12} color={COLORS.success} />
-              <Text style={styles.deliveryText}>IMEI Verified</Text>
-            </View>
-          )}
         </View>
       </TouchableOpacity>
     );
@@ -128,7 +95,7 @@ const styles = StyleSheet.create({
   },
   imageWrapper: {
     width: '100%',
-    height: 146,
+    height: 112,
     backgroundColor: COLORS.background,
     position: 'relative',
   },

@@ -33,6 +33,17 @@ async function initDb() {
       await connection.query(stmt);
     }
 
+    const [userCols] = await connection.query(
+      `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'users' AND COLUMN_NAME = 'city'`,
+      [dbName],
+    );
+    if (userCols.length === 0) {
+      await connection.query(
+        'ALTER TABLE users ADD COLUMN city VARCHAR(100) NULL AFTER address',
+      );
+    }
+
     const [cols] = await connection.query(
       `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
        WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'mobile_ads'

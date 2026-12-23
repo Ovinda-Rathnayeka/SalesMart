@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BottomTabBar, TabKey } from './src/components/BottomTabBar';
 import { ToastBanner } from './src/components/ToastBanner';
 import { AccountScreen } from './src/screens/AccountScreen';
+import { AuthScreen } from './src/screens/AuthScreen';
 import { CategoriesScreen } from './src/screens/CategoriesScreen';
 import { ChatScreen } from './src/screens/ChatScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
@@ -26,9 +27,9 @@ type RootStackParamList = {
   ProductDetail: { product: Product };
   Search: undefined;
   SellPhone: undefined;
-  Saved: undefined;
   Messages: undefined;
-  Account: undefined;
+  Auth: { initialMode?: 'login' | 'register' } | undefined;
+  Account: { openAuth?: boolean } | undefined;
   Chat: { conversationId: string };
   MyAds: { status: AdStatus };
 };
@@ -37,7 +38,7 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 function MainTabsContainer({ navigation }: { navigation: any }) {
   const [activeTab, setActiveTab] = useState<TabKey>('home');
-  const { openOrCreateChat } = useStore();
+  const { openOrCreateChat, currentUser, showToast } = useStore();
 
   const openProduct = (product: Product) => {
     navigation.navigate('ProductDetail', { product });
@@ -65,7 +66,6 @@ function MainTabsContainer({ navigation }: { navigation: any }) {
           <HomeScreen
             onOpenSearch={() => navigation.navigate('Search')}
             onOpenProduct={openProduct}
-            onOpenSaved={() => navigation.navigate('Saved')}
             onOpenMessages={() => navigation.navigate('Messages')}
             onOpenLiveBid={() => setActiveTab('live_bid')}
             onOpenExplore={() => setActiveTab('explore')}
@@ -84,7 +84,14 @@ function MainTabsContainer({ navigation }: { navigation: any }) {
       <BottomTabBar
         activeTab={activeTab}
         onChangeTab={setActiveTab}
-        onPressSell={() => navigation.navigate('SellPhone')}
+        onPressSell={() => {
+          if (!currentUser) {
+            showToast('Please sign in or create an account to post an ad');
+            navigation.navigate('Auth', { initialMode: 'login' });
+            return;
+          }
+          navigation.navigate('SellPhone');
+        }}
       />
     </View>
   );
@@ -150,9 +157,22 @@ export default function App() {
                 />
               )}
             </Stack.Screen>
+            <Stack.Screen name="Auth">
+              {({ navigation, route }) => (
+                <AuthScreen
+                  initialMode={route.params?.initialMode}
+                  onBack={() => navigation.goBack()}
+                  onSuccess={() => navigation.goBack()}
+                />
+              )}
+            </Stack.Screen>
             <Stack.Screen name="Account">
-              {({ navigation }) => (
+              {({ navigation, route }) => (
                 <AccountScreen
+                  initialOpenAuth={Boolean(route.params?.openAuth)}
+                  onOpenAuth={() =>
+                    navigation.navigate('Auth', { initialMode: 'login' })
+                  }
                   onOpenAds={status => navigation.navigate('MyAds', { status })}
                 />
               )}
@@ -172,15 +192,6 @@ export default function App() {
                 <SellPhoneScreen
                   onClose={() => navigation.goBack()}
                   onSuccess={() => navigation.goBack()}
-                />
-              )}
-            </Stack.Screen>
-            <Stack.Screen name="Saved">
-              {({ navigation }) => (
-                <WishlistScreen
-                  onOpenProduct={product =>
-                    navigation.navigate('ProductDetail', { product })
-                  }
                 />
               )}
             </Stack.Screen>

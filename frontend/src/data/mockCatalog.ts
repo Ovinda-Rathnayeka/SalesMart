@@ -47,7 +47,7 @@ export const CATEGORIES: Category[] = [
 export const PROMO_BANNERS: BannerSlide[] = [
   {
     id: 'b1',
-    tag: 'C2C iPHONE MARKET',
+    tag: 'VERIFIED PHONE MARKET',
     title: 'Buy & Sell Verified\niPhones Safely',
     subtitle: 'IMEI checked + Brand New sealed & Used iPhones from real sellers',
     cta: 'Browse iPhones',
@@ -111,7 +111,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     warranty: '1 Year Apple Warranty',
     variants: ['256GB Desert Titanium', '512GB Natural Titanium'],
     description:
-      'Brand new factory-sealed iPhone 16 Pro Max. TRCSL & IMEI verified. Includes full box and AppleCare eligibility.',
+      'Brand new factory-sealed iPhone 16 Pro Max. Includes full box and AppleCare eligibility.',
     specs: [
       { label: 'Condition', value: 'Brand New (Sealed)' },
       { label: 'Battery Health', value: '100% Factory' },

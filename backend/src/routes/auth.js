@@ -1,10 +1,61 @@
 const express = require('express');
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const nodemailer = require('nodemailer');
 const pool = require('../config/db');
 const { requireAuth, JWT_SECRET } = require('../middleware/auth');
 
 const router = express.Router();
+
+const normalizeLkPhone = raw => {
+  const digits = String(raw || '').replace(/\D/g, '');
+  if (digits.startsWith('94') && digits.length === 11) return digits;
+  if (digits.startsWith('0') && digits.length === 10) {
+    return `94${digits.slice(1)}`;
+  }
+  if (digits.length === 9 && digits.startsWith('7')) {
+    return `94${digits}`;
+  }
+  return digits;
+};
+
+const hashOtp = otp =>
+  crypto.createHash('sha256').update(String(otp)).digest('hex');
+
+const sendEmailOtp = async (toEmail, otp) => {
+  const host = process.env.SMTP_HOST;
+  const user = process.env.SMTP_USER;
+  const pass = process.env.SMTP_PASS;
+  if (!host || !user || !pass) {
+    throw new Error('Email SMTP is not configured (set SMTP_USER and SMTP_PASS in .env)');
+  }
+  const transporter = nodemailer.createTransport({
+    host,
+    port: Number(process.env.SMTP_PORT || 587),
+    secure: Number(process.env.SMTP_PORT) === 465,
+    auth: { user, pass },
+  });
+  await transporter.sendMail({
+    from: process.env.SMTP_FROM || user,
+    to: toEmail,
+    subject: 'SalesMart Verification Code',
+    text: `Your SalesMart verification code is: ${otp}. Valid for 5 minutes.`,
+    html: `<div style="font-family:sans-serif;padding:16px"><h2>SalesMart Verification</h2><p>Your verification code is:</p><h1 style="color:#16A34A;letter-spacing:4px">${otp}</h1><p>Valid for 5 minutes.</p></div>`,
+  });
+};
+
+const resolveOtpTarget = body => {
+  const rawEmail = String(body.email || '').trim().toLowerCase();
+  if (rawEmail && rawEmail.includes('@')) {
+    return { type: 'email', target: rawEmail };
+  }
+  const normalizedPhone = normalizeLkPhone(body.phone);
+  if (normalizedPhone.length >= 11) {
+    return { type: 'phone', target: normalizedPhone };
+  }
+  return null;
+};
 
 const VALID_USER_TYPES = [
   'admin',
@@ -16,7 +67,206 @@ const VALID_USER_TYPES = [
 const VALID_STATUSES = ['active', 'inactive'];
 
 const PUBLIC_USER_COLS =
-  'user_id, username, firstname, lastname, email, phone, address, nic, user_type, status, created_at, updated_at';
+  'user_id, username, firstname, lastname, email, phone, address, city, nic, user_type, status, created_at, updated_at';
+
+// POST /api/auth/send-otp (supports phone SMS via Text.lk or email via SMTP)
+router.post('/send-otp', async (req, res) => {
+  try {
+    const resolved = resolveOtpTarget(req.body);
+    if (!resolved) {
+      return res.status(400).json({
+        error: 'Valid Sri Lankan phone number or email address is required',
+      });
+    }
+
+    const { type, target } = resolved;
+
+    const [recent] = await pool.execute(
+      `SELECT otp_id, created_at FROM otp_codes
+       WHERE phone = ? AND created_at > DATE_SUB(NOW(), INTERVAL 60 SECOND)
+       ORDER BY otp_id DESC LIMIT 1`,
+      [target],
+    );
+    if (recent.length > 0) {
+      return res.status(429).json({
+        error: 'Please wait 60 seconds before requesting another OTP',
+      });
+    }
+
+    const otp = String(Math.floor(100000 + Math.random() * 900000));
+    const otpHash = hashOtp(otp);
+
+    await pool.execute(
+      `INSERT INTO otp_codes (phone, otp_hash, expires_at)
+       VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 5 MINUTE))`,
+      [target, otpHash],
+    );
+
+    if (type === 'email') {
+      await sendEmailOtp(target, otp);
+      return res.json({ sent: true, type: 'email', target, expires_in: 300 });
+    }
+
+    const apiUrl =
+      process.env.TEXTLK_API_URL || 'https://app.text.lk/api/v3/sms/send';
+    const apiToken = process.env.TEXTLK_API_TOKEN;
+    const senderId = process.env.TEXTLK_SENDER_ID || 'TextLKDemo';
+
+    if (!apiToken) {
+      return res.status(500).json({ error: 'SMS gateway is not configured' });
+    }
+
+    const smsRes = await fetch(apiUrl, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiToken}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({
+        recipient: target,
+        sender_id: senderId,
+        type: 'plain',
+        message: `Your SalesMart verification code is: ${otp}. Valid for 5 minutes.`,
+      }),
+    });
+
+    const smsData = await smsRes.json().catch(() => ({}));
+    if (!smsRes.ok || smsData.status === 'error') {
+      console.error('Text.lk SMS error:', smsData);
+      return res.status(502).json({
+        error: smsData.message || 'Failed to send OTP SMS',
+      });
+    }
+
+    return res.json({
+      sent: true,
+      type: 'phone',
+      target,
+      expires_in: 300,
+    });
+  } catch (err) {
+    console.error('Send OTP error:', err);
+    return res.status(500).json({ error: err.message || 'Failed to send OTP' });
+  }
+});
+
+// POST /api/auth/verify-otp
+router.post('/verify-otp', async (req, res) => {
+  try {
+    const resolved = resolveOtpTarget(req.body);
+    const otp = String(req.body.otp || '').trim();
+    if (!resolved || otp.length !== 6) {
+      return res.status(400).json({ error: 'Phone/email and 6-digit OTP are required' });
+    }
+
+    const { target } = resolved;
+    const [rows] = await pool.execute(
+      `SELECT * FROM otp_codes
+       WHERE phone = ? AND verified = 0
+       ORDER BY otp_id DESC LIMIT 1`,
+      [target],
+    );
+    if (rows.length === 0) {
+      return res.status(400).json({ error: 'No pending OTP found' });
+    }
+
+    const record = rows[0];
+    if (new Date(record.expires_at) < new Date()) {
+      return res.status(400).json({ error: 'OTP has expired. Please request a new one.' });
+    }
+    if (record.attempts >= 5) {
+      return res.status(429).json({ error: 'Too many invalid attempts. Request a new OTP.' });
+    }
+
+    if (hashOtp(otp) !== record.otp_hash) {
+      await pool.execute(
+        'UPDATE otp_codes SET attempts = attempts + 1 WHERE otp_id = ?',
+        [record.otp_id],
+      );
+      return res.status(400).json({ error: 'Invalid OTP code' });
+    }
+
+    await pool.execute(
+      'UPDATE otp_codes SET verified = 1 WHERE otp_id = ?',
+      [record.otp_id],
+    );
+
+    return res.json({ verified: true, target });
+  } catch (err) {
+    console.error('Verify OTP error:', err);
+    return res.status(500).json({ error: 'Failed to verify OTP' });
+  }
+});
+
+// POST /api/auth/login-otp (Passwordless login via Phone or Email OTP)
+router.post('/login-otp', async (req, res) => {
+  try {
+    const identifier = String(req.body.identifier || '').trim();
+    const otp = String(req.body.otp || '').trim();
+    if (!identifier || otp.length !== 6) {
+      return res.status(400).json({ error: 'Phone/email and 6-digit OTP are required' });
+    }
+
+    const isEmail = identifier.includes('@');
+    const resolved = resolveOtpTarget(
+      isEmail ? { email: identifier } : { phone: identifier },
+    );
+    if (!resolved) {
+      return res.status(400).json({ error: 'Valid phone number or email is required' });
+    }
+
+    const [otpRows] = await pool.execute(
+      `SELECT * FROM otp_codes
+       WHERE phone = ? AND verified = 0
+       ORDER BY otp_id DESC LIMIT 1`,
+      [resolved.target],
+    );
+    if (otpRows.length === 0) {
+      return res.status(400).json({ error: 'No pending OTP found' });
+    }
+    const record = otpRows[0];
+    if (new Date(record.expires_at) < new Date()) {
+      return res.status(400).json({ error: 'OTP has expired. Please request a new one.' });
+    }
+    if (record.attempts >= 5) {
+      return res.status(429).json({ error: 'Too many invalid attempts. Request a new OTP.' });
+    }
+    if (hashOtp(otp) !== record.otp_hash) {
+      await pool.execute(
+        'UPDATE otp_codes SET attempts = attempts + 1 WHERE otp_id = ?',
+        [record.otp_id],
+      );
+      return res.status(400).json({ error: 'Invalid OTP code' });
+    }
+
+    const [users] = await pool.execute(
+      `SELECT ${PUBLIC_USER_COLS} FROM users
+       WHERE email = ? OR phone = ? LIMIT 1`,
+      [identifier.toLowerCase(), identifier],
+    );
+    if (users.length === 0) {
+      return res.status(404).json({ error: 'No account found with this phone or email' });
+    }
+
+    await pool.execute(
+      'UPDATE otp_codes SET verified = 1 WHERE otp_id = ?',
+      [record.otp_id],
+    );
+
+    const user = users[0];
+    const token = jwt.sign(
+      { user_id: user.user_id, username: user.username, user_type: user.user_type },
+      JWT_SECRET,
+      { expiresIn: process.env.JWT_EXPIRES_IN || '7d' },
+    );
+
+    return res.json({ token, user });
+  } catch (err) {
+    console.error('Login OTP error:', err);
+    return res.status(500).json({ error: 'Failed to login with OTP' });
+  }
+});
 
 // POST /api/auth/register
 router.post('/register', async (req, res) => {
@@ -28,6 +278,7 @@ router.post('/register', async (req, res) => {
       email,
       phone,
       address = null,
+      city = null,
       password,
       nic = null,
       user_type = 'reseller',
@@ -63,8 +314,8 @@ router.post('/register', async (req, res) => {
 
     const [result] = await pool.execute(
       `INSERT INTO users
-        (username, firstname, lastname, email, phone, address, password, nic, user_type, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (username, firstname, lastname, email, phone, address, city, password, nic, user_type, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         username.trim(),
         firstname.trim(),
@@ -72,6 +323,7 @@ router.post('/register', async (req, res) => {
         email.trim().toLowerCase(),
         phone.trim(),
         address,
+        city ? city.trim() : null,
         hashedPassword,
         nic ? nic.trim() : null,
         user_type,

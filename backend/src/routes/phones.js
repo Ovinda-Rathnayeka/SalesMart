@@ -91,6 +91,7 @@ router.get('/', async (req, res) => {
     const {
       condition,
       brandId,
+      city,
       series,
       minPrice,
       maxPrice,
@@ -110,6 +111,10 @@ router.get('/', async (req, res) => {
     if (brandId) {
       where.push('m.brand_id = ?');
       params.push(Number(brandId));
+    }
+    if (city) {
+      where.push('LOWER(u.city) LIKE LOWER(?)');
+      params.push(`%${String(city).trim()}%`);
     }
     if (series) {
       where.push('COALESCE(pm.name, m.model) LIKE ?');
@@ -146,7 +151,7 @@ router.get('/', async (req, res) => {
       `SELECT m.*,
               COALESCE(pb.name, m.brand_name) AS brand_name,
               COALESCE(pm.name, m.model) AS model,
-              u.username AS seller_name, u.phone AS seller_phone, u.user_type AS seller_type
+              u.username AS seller_name, u.phone AS seller_phone, u.city AS seller_city, u.user_type AS seller_type
        FROM mobile_ads m
        JOIN users u ON u.user_id = m.user_id
        LEFT JOIN phone_brands pb ON pb.brand_id = m.brand_id
@@ -380,7 +385,7 @@ router.get('/:id', async (req, res) => {
       `SELECT m.*,
               COALESCE(pb.name, m.brand_name) AS brand_name,
               COALESCE(pm.name, m.model) AS model,
-              u.username AS seller_name, u.phone AS seller_phone, u.user_type AS seller_type
+              u.username AS seller_name, u.phone AS seller_phone, u.city AS seller_city, u.user_type AS seller_type
        FROM mobile_ads m
        JOIN users u ON u.user_id = m.user_id
        LEFT JOIN phone_brands pb ON pb.brand_id = m.brand_id

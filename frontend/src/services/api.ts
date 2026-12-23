@@ -8,6 +8,7 @@ export interface ApiUser {
   email: string;
   phone: string;
   address?: string | null;
+  city?: string | null;
   nic?: string | null;
   user_type: 'admin' | 'reseller' | 'topseller' | 'authorized' | 'workers';
   status: 'active' | 'inactive';
@@ -55,6 +56,38 @@ export const api = {
       body: JSON.stringify({ identifier, password }),
     }),
 
+  sendOtp: (target: string | { phone?: string; email?: string }) => {
+    const body = typeof target === 'string' ? { phone: target } : target;
+    return apiRequest<{ sent: boolean; type?: string; target: string; expires_in: number }>(
+      '/api/auth/send-otp',
+      {
+        method: 'POST',
+        body: JSON.stringify(body),
+      },
+    );
+  },
+
+  verifyOtp: (
+    target: string | { phone?: string; email?: string },
+    otp: string,
+  ) => {
+    const body =
+      typeof target === 'string' ? { phone: target, otp } : { ...target, otp };
+    return apiRequest<{ verified: boolean; target: string }>(
+      '/api/auth/verify-otp',
+      {
+        method: 'POST',
+        body: JSON.stringify(body),
+      },
+    );
+  },
+
+  loginWithOtp: (identifier: string, otp: string) =>
+    apiRequest<{ token: string; user: ApiUser }>('/api/auth/login-otp', {
+      method: 'POST',
+      body: JSON.stringify({ identifier, otp }),
+    }),
+
   register: (payload: {
     username: string;
     firstname: string;
@@ -71,6 +104,25 @@ export const api = {
     }),
 
   getPhones: () => apiRequest<{ phones: any[] }>('/api/phones'),
+
+  updateProfile: (
+    payload: {
+      firstname?: string;
+      lastname?: string;
+      phone?: string;
+      address?: string;
+      city?: string;
+    },
+    token: string,
+  ) =>
+    apiRequest<{ user: ApiUser }>(
+      '/api/users/me',
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      },
+      token,
+    ),
 
   getPhoneBrands: (search?: string) => {
     const q = search ? `?search=${encodeURIComponent(search)}` : '';

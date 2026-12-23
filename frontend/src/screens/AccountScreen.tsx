@@ -19,6 +19,8 @@ type IconName = React.ComponentProps<typeof Icon>['name'];
 
 interface AccountScreenProps {
   onOpenAds: (status: AdStatus) => void;
+  initialOpenAuth?: boolean;
+  onOpenAuth?: () => void;
 }
 
 const MENU_ITEMS: { label: string; icon: IconName; value: string }[] = [
@@ -27,20 +29,85 @@ const MENU_ITEMS: { label: string; icon: IconName; value: string }[] = [
   { label: '24/7 Tech Support', icon: 'headset', value: 'Online' },
 ];
 
-export const AccountScreen: React.FC<AccountScreenProps> = ({ onOpenAds }) => {
+export const AccountScreen: React.FC<AccountScreenProps> = ({
+  onOpenAds,
+  initialOpenAuth = false,
+  onOpenAuth,
+}) => {
   const insets = useSafeAreaInsets();
   const {
     currentUser,
     loginUser,
     registerUser,
     logoutUser,
+    updateUserProfile,
     userAds,
     showToast,
   } = useStore();
 
-  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(initialOpenAuth);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [submitting, setSubmitting] = useState(false);
+
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [editFirstName, setEditFirstName] = useState('');
+  const [editLastName, setEditLastName] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [editAddress, setEditAddress] = useState('');
+  const [editCity, setEditCity] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  const profileCompletion = useMemo(() => {
+    if (!currentUser) return 0;
+    const fields = [
+      currentUser.firstname,
+      currentUser.lastname,
+      currentUser.email,
+      currentUser.phone,
+      currentUser.address,
+      currentUser.city,
+      currentUser.nic,
+    ];
+    const filled = fields.filter(f => Boolean(f && String(f).trim())).length;
+    return Math.round((filled / fields.length) * 100);
+  }, [currentUser]);
+
+  const openEditProfile = () => {
+    if (!currentUser) {
+      if (onOpenAuth) {
+        onOpenAuth();
+      } else {
+        setAuthMode('login');
+        setAuthModalOpen(true);
+      }
+      return;
+    }
+    setEditFirstName(currentUser.firstname || '');
+    setEditLastName(currentUser.lastname || '');
+    setEditPhone(currentUser.phone || '');
+    setEditAddress(currentUser.address || '');
+    setEditCity(currentUser.city || '');
+    setEditModalOpen(true);
+  };
+
+  const handleSaveProfile = async () => {
+    if (!editFirstName.trim() || !editLastName.trim() || !editPhone.trim()) {
+      showToast('First name, last name, and phone are required');
+      return;
+    }
+    setSavingProfile(true);
+    const ok = await updateUserProfile({
+      firstname: editFirstName.trim(),
+      lastname: editLastName.trim(),
+      phone: editPhone.trim(),
+      address: editAddress.trim(),
+      city: editCity.trim(),
+    });
+    setSavingProfile(false);
+    if (ok) {
+      setEditModalOpen(false);
+    }
+  };
 
   // Auth inputs
   const [identifier, setIdentifier] = useState('');
@@ -163,14 +230,56 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({ onOpenAds }) => {
           ) : (
             <TouchableOpacity
               onPress={() => {
-                setAuthMode('login');
-                setAuthModalOpen(true);
+                if (onOpenAuth) {
+                  onOpenAuth();
+                } else {
+                  setAuthMode('login');
+                  setAuthModalOpen(true);
+                }
               }}
               style={styles.authBtn}>
               <Text style={styles.authBtnText}>Sign In</Text>
             </TouchableOpacity>
           )}
         </View>
+      </View>
+
+      {/* Profile Completion Card */}
+      <View style={styles.completionCard}>
+        <View style={styles.completionHead}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.completionTitle}>Profile Completion</Text>
+            <Text style={styles.completionSub}>
+              {currentUser
+                ? profileCompletion === 100
+                  ? 'Your profile is 100% complete!'
+                  : 'Fill your address & city to complete your profile'
+                : 'Sign in to view and complete your profile'}
+            </Text>
+          </View>
+          <View style={styles.percentPill}>
+            <Text style={styles.percentText}>{profileCompletion}%</Text>
+          </View>
+        </View>
+
+        <View style={styles.progressTrack}>
+          <View
+            style={[
+              styles.progressFill,
+              { width: `${profileCompletion}%` },
+            ]}
+          />
+        </View>
+
+        <TouchableOpacity
+          activeOpacity={0.88}
+          onPress={openEditProfile}
+          style={styles.editProfileBtn}>
+          <Icon name="account-edit-outline" size={17} color={COLORS.primary} />
+          <Text style={styles.editProfileText}>
+            {currentUser ? 'Edit / Complete Profile' : 'Sign In to Edit Profile'}
+          </Text>
+        </TouchableOpacity>
       </View>
 
       {/* 3 Ad Status Boxes */}
@@ -223,6 +332,70 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({ onOpenAds }) => {
         <Text style={styles.footerBrand}>SalesMart</Text>
         <Text style={styles.footerPowered}>Powered by Team Infinix</Text>
       </View>
+
+      {/* Edit Profile Modal */}
+      <Modal
+        visible={editModalOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setEditModalOpen(false)}>
+        <View style={styles.modalBackdrop}>
+          <ScrollView contentContainerStyle={styles.modalCard}>
+            <View style={styles.modalHead}>
+              <Text style={styles.modalTitle}>Complete Your Profile</Text>
+              <TouchableOpacity onPress={() => setEditModalOpen(false)}>
+                <Icon name="close" size={22} color={COLORS.textPrimary} />
+              </TouchableOpacity>
+            </View>
+
+            <TextInput
+              value={editFirstName}
+              onChangeText={setEditFirstName}
+              placeholder="First Name"
+              placeholderTextColor={COLORS.textMuted}
+              style={styles.input}
+            />
+            <TextInput
+              value={editLastName}
+              onChangeText={setEditLastName}
+              placeholder="Last Name"
+              placeholderTextColor={COLORS.textMuted}
+              style={styles.input}
+            />
+            <TextInput
+              value={editPhone}
+              onChangeText={setEditPhone}
+              keyboardType="phone-pad"
+              placeholder="Phone Number"
+              placeholderTextColor={COLORS.textMuted}
+              style={styles.input}
+            />
+            <TextInput
+              value={editAddress}
+              onChangeText={setEditAddress}
+              placeholder="Address (Street / Area)"
+              placeholderTextColor={COLORS.textMuted}
+              style={styles.input}
+            />
+            <TextInput
+              value={editCity}
+              onChangeText={setEditCity}
+              placeholder="City (e.g. Colombo, Kandy, Galle)"
+              placeholderTextColor={COLORS.textMuted}
+              style={styles.input}
+            />
+
+            <TouchableOpacity
+              disabled={savingProfile}
+              onPress={handleSaveProfile}
+              style={styles.submitBtn}>
+              <Text style={styles.submitText}>
+                {savingProfile ? 'Saving...' : 'Save Profile'}
+              </Text>
+            </TouchableOpacity>
+          </ScrollView>
+        </View>
+      </Modal>
 
       {/* Login / Register Modal */}
       <Modal
@@ -436,6 +609,70 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '900',
   },
+  completionCard: {
+    marginHorizontal: SPACING.lg,
+    marginTop: SPACING.md,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.md,
+    borderWidth: 1,
+    borderColor: COLORS.borderLight,
+    ...SHADOWS.card,
+  },
+  completionHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
+  },
+  completionTitle: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: COLORS.textPrimary,
+  },
+  completionSub: {
+    fontSize: 12,
+    color: COLORS.textSecondary,
+    marginTop: 2,
+  },
+  percentPill: {
+    backgroundColor: COLORS.primaryLight,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADIUS.full,
+  },
+  percentText: {
+    fontSize: 13,
+    fontWeight: '900',
+    color: COLORS.primary,
+  },
+  progressTrack: {
+    height: 8,
+    backgroundColor: COLORS.background,
+    borderRadius: RADIUS.full,
+    overflow: 'hidden',
+    marginTop: SPACING.sm,
+  },
+  progressFill: {
+    height: '100%',
+    backgroundColor: COLORS.primary,
+    borderRadius: RADIUS.full,
+  },
+  editProfileBtn: {
+    marginTop: SPACING.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 9,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.primaryLight,
+  },
+  editProfileText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: COLORS.primary,
+  },
   adsRow: {
     flexDirection: 'row',
     paddingHorizontal: SPACING.lg,
@@ -533,14 +770,15 @@ const styles = StyleSheet.create({
   modalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(11, 17, 32, 0.55)',
-    justifyContent: 'flex-end',
+    justifyContent: 'center',
+    padding: SPACING.lg,
   },
   modalCard: {
     backgroundColor: COLORS.surface,
-    borderTopLeftRadius: RADIUS.xl,
-    borderTopRightRadius: RADIUS.xl,
+    borderRadius: RADIUS.xl,
     padding: SPACING.lg,
     gap: SPACING.md,
+    ...SHADOWS.elevated,
   },
   modalHead: {
     flexDirection: 'row',

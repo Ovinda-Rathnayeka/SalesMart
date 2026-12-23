@@ -38,6 +38,7 @@ export interface Product {
   colorFinish: string;
   imeiMasked: string;
   sellerName: string;
+  sellerCity?: string;
   sellerRating: number;
   price: number;
   originalPrice: number;

@@ -57,6 +57,7 @@ export interface NewListingInput {
   faceIdWorking: boolean;
   description: string;
   photos?: string[];
+  contactPhones?: string[];
   isSundayAuction: boolean;
 }
 
@@ -88,6 +89,13 @@ interface StoreContextValue {
     user_type?: string;
   }) => Promise<boolean>;
   logoutUser: () => void;
+  updateUserProfile: (payload: {
+    firstname?: string;
+    lastname?: string;
+    phone?: string;
+    address?: string;
+    city?: string;
+  }) => Promise<boolean>;
   setSelectedCategory: (category: CategoryId) => void;
   addToCart: (product: Product, variant?: string, qty?: number) => void;
   updateQuantity: (productId: string, variant: string, delta: number) => void;
@@ -118,6 +126,7 @@ const mapBackendPhone = (row: any): Product => ({
   colorFinish: row.color || 'Standard',
   imeiMasked: row.imei_masked || '35••••••0000',
   sellerName: row.seller_name || 'Verified Seller',
+  sellerCity: row.seller_city || '',
   sellerRating: 4.9,
   price: Number(row.price),
   originalPrice: Math.round(Number(row.price) * 1.12),
@@ -141,7 +150,7 @@ const mapBackendPhone = (row: any): Product => ({
   freeDelivery: true,
   warranty: row.warranty || '7-Day Checking',
   variants: [`${row.storage_gb}GB ${row.color || 'Standard'}`],
-  description: row.description || 'Verified SalesMart C2C listing.',
+  description: row.description || 'Verified SalesMart listing.',
   specs: [
     {
       label: 'Condition',
@@ -373,6 +382,31 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
     showToast('Logged out');
   }, [showToast]);
 
+  const updateUserProfile = useCallback(
+    async (payload: {
+      firstname?: string;
+      lastname?: string;
+      phone?: string;
+      address?: string;
+      city?: string;
+    }) => {
+      if (!authToken) {
+        showToast('Please sign in first');
+        return false;
+      }
+      try {
+        const res = await api.updateProfile(payload, authToken);
+        setCurrentUser(res.user);
+        showToast('Profile updated');
+        return true;
+      } catch (err: any) {
+        showToast(err.message || 'Failed to update profile');
+        return false;
+      }
+    },
+    [authToken, showToast],
+  );
+
   const addToCart = useCallback(
     (product: Product, variant?: string, qty = 1) => {
       const chosenVariant = variant || product.variants[0] || 'Standard';
@@ -532,7 +566,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
         variants: [`${input.storage} ${input.colorFinish}`],
         description:
           input.description ||
-          `Verified C2C iPhone listing. IMEI ${maskedImei} checked clean.`,
+          `Verified phone listing. IMEI ${maskedImei} checked clean.`,
         specs: [
           {
             label: 'Condition',
@@ -803,6 +837,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
       loginUser,
       registerUser,
       logoutUser,
+      updateUserProfile,
       setSelectedCategory,
       addToCart,
       updateQuantity,

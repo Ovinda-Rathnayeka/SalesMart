@@ -9,7 +9,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '@expo/vector-icons/MaterialCommunityIcons';
-import { CategoryStrip } from '../components/CategoryStrip';
 import { FlashDealsSection } from '../components/FlashDealsSection';
 import { ProductCard } from '../components/ProductCard';
 import { PromoBannerCarousel } from '../components/PromoBannerCarousel';
@@ -20,7 +19,6 @@ import { Product } from '../types/store';
 interface HomeScreenProps {
   onOpenSearch: () => void;
   onOpenProduct: (product: Product) => void;
-  onOpenSaved: () => void;
   onOpenMessages: () => void;
   onOpenLiveBid: () => void;
   onOpenExplore: () => void;
@@ -30,7 +28,6 @@ interface HomeScreenProps {
 export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenSearch,
   onOpenProduct,
-  onOpenSaved,
   onOpenMessages,
   onOpenLiveBid,
   onOpenExplore,
@@ -42,7 +39,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     liveAuctions,
     selectedCategory,
     setSelectedCategory,
-    wishlist,
     conversations,
   } = useStore();
 
@@ -70,10 +66,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     () => (
       <View>
         <PromoBannerCarousel onSelectCategory={setSelectedCategory} />
-        <CategoryStrip
-          selectedCategory={selectedCategory}
-          onSelect={setSelectedCategory}
-        />
 
         {/* Sunday Night Live Bidding Spotlight */}
         <TouchableOpacity
@@ -107,7 +99,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>
             {selectedCategory === 'all'
-              ? 'Verified C2C iPhones'
+              ? 'Featured Verified Phones'
               : selectedCategory === 'brand_new'
               ? 'Brand New Sealed iPhones'
               : selectedCategory === 'second_hand'
@@ -168,17 +160,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               />
             </TouchableOpacity>
             <TouchableOpacity
-              onPress={onOpenSaved}
-              activeOpacity={0.85}
-              style={styles.cartHeaderBtn}>
-              <Icon name="heart-outline" size={23} color={COLORS.textOnPrimary} />
-              {wishlist.length > 0 && (
-                <View style={styles.cartBadge}>
-                  <Text style={styles.cartBadgeText}>{wishlist.length}</Text>
-                </View>
-              )}
-            </TouchableOpacity>
-            <TouchableOpacity
               onPress={onOpenMessages}
               activeOpacity={0.85}
               style={styles.cartHeaderBtn}>
@@ -197,25 +178,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </TouchableOpacity>
           </View>
         </View>
-
-        <TouchableOpacity
-          activeOpacity={0.9}
-          onPress={onOpenSearch}
-          style={styles.searchBar}>
-          <Icon name="magnify" size={20} color={COLORS.primary} />
-          <Text style={styles.searchPlaceholder}>
-            Search iPhone 16 Pro, Used 15 Pro, 90%+ BH...
-          </Text>
-          <View style={styles.searchPill}>
-            <Text style={styles.searchPillText}>Search</Text>
-          </View>
-        </TouchableOpacity>
       </View>
 
       <FlatList
         data={filteredProducts}
         keyExtractor={item => item.id}
-        numColumns={2}
+        numColumns={3}
         ListHeaderComponent={listHeader}
         columnWrapperStyle={styles.columnWrapper}
         contentContainerStyle={styles.listContent}
@@ -423,9 +391,9 @@ const styles = StyleSheet.create({
     paddingBottom: SPACING.xxl,
   },
   columnWrapper: {
-    paddingHorizontal: SPACING.lg,
-    gap: SPACING.md,
-    marginBottom: SPACING.md,
+    paddingHorizontal: SPACING.sm,
+    gap: SPACING.sm,
+    marginBottom: SPACING.sm,
   },
   gridItem: {
     flex: 1,

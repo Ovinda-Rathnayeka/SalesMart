@@ -1,22 +1,24 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
+  Modal,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '@expo/vector-icons/MaterialCommunityIcons';
 import { ProductCard } from '../components/ProductCard';
+import { api } from '../services/api';
 import { useStore } from '../state/StoreContext';
 import { COLORS, RADIUS, SPACING } from '../theme/tokens';
 import { Product } from '../types/store';
 
 type SortOption = 'latest' | 'popular' | 'price_asc' | 'price_desc' | 'rating';
 type ConditionFilter = 'all' | 'brand_new' | 'second_hand';
-type SeriesFilter = 'all' | '16' | '15' | '14' | '13' | '12';
 type PriceFilter = 'all' | 'under_500' | '500_850' | 'over_850';
 
 interface CategoriesScreenProps {
@@ -38,15 +40,6 @@ const CONDITION_FILTERS: { id: ConditionFilter; label: string }[] = [
   { id: 'second_hand', label: 'Second-Hand' },
 ];
 
-const SERIES_FILTERS: { id: SeriesFilter; label: string }[] = [
-  { id: 'all', label: 'All Models' },
-  { id: '16', label: 'iPhone 16' },
-  { id: '15', label: 'iPhone 15' },
-  { id: '14', label: 'iPhone 14' },
-  { id: '13', label: 'iPhone 13' },
-  { id: '12', label: 'iPhone 12' },
-];
-
 const PRICE_FILTERS: { id: PriceFilter; label: string }[] = [
   { id: 'all', label: 'Any Price' },
   { id: 'under_500', label: 'Under $500' },
@@ -62,27 +55,103 @@ export const CategoriesScreen: React.FC<CategoriesScreenProps> = ({
   const { products } = useStore();
 
   const [condition, setCondition] = useState<ConditionFilter>('all');
-  const [series, setSeries] = useState<SeriesFilter>('all');
+  const [selectedBrand, setSelectedBrand] = useState<string>('');
+  const [selectedModel, setSelectedModel] = useState<string>('');
+  const [cityQuery, setCityQuery] = useState<string>('');
+  const [searchQuery, setSearchQuery] = useState<string>('');
   const [priceRange, setPriceRange] = useState<PriceFilter>('all');
   const [sortBy, setSortBy] = useState<SortOption>('latest');
 
+  const [brandModalOpen, setBrandModalOpen] = useState(false);
+  const [brandSearch, setBrandSearch] = useState('');
+  const [brandOptions, setBrandOptions] = useState<string[]>([]);
+
+  const [modelModalOpen, setModelModalOpen] = useState(false);
+  const [modelSearch, setModelSearch] = useState('');
+  const [modelOptions, setModelOptions] = useState<string[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .getPhoneBrands(brandSearch.trim() || undefined)
+      .then(res => {
+        if (active && res.brands) {
+          setBrandOptions(res.brands.map(b => b.name));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [brandSearch]);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .getPhoneModels(selectedBrand, modelSearch.trim(), 80)
+      .then(res => {
+        if (active && res.models) {
+          setModelOptions(res.models.map(m => m.name));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [selectedBrand, modelSearch]);
+
   const hasFilters =
-    condition !== 'all' || series !== 'all' || priceRange !== 'all';
+    condition !== 'all' ||
+    Boolean(selectedBrand) ||
+    Boolean(selectedModel) ||
+    Boolean(cityQuery.trim()) ||
+    Boolean(searchQuery.trim()) ||
+    priceRange !== 'all';
 
   const resetFilters = () => {
     setCondition('all');
-    setSeries('all');
+    setSelectedBrand('');
+    setSelectedModel('');
+    setCityQuery('');
+    setSearchQuery('');
     setPriceRange('all');
     setSortBy('latest');
   };
 
   const filteredProducts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const cityQ = cityQuery.trim().toLowerCase();
+
     const base = products.filter(p => {
       if (condition !== 'all' && p.condition !== condition) {
         return false;
       }
-      if (series !== 'all' && !p.title.includes(`iPhone ${series}`)) {
+      if (
+        selectedBrand &&
+        p.brand.toLowerCase() !== selectedBrand.toLowerCase()
+      ) {
         return false;
+      }
+      if (selectedModel) {
+        const titleLower = p.title.toLowerCase();
+        const modelLower = selectedModel.toLowerCase();
+        if (!titleLower.includes(modelLower)) {
+          return false;
+        }
+      }
+      if (cityQ) {
+        const sellerCity = (p.sellerCity || '').toLowerCase();
+        if (!sellerCity.includes(cityQ)) {
+          return false;
+        }
+      }
+      if (q) {
+        const tokens = q.split(/\s+/).filter(Boolean);
+        const haystack =
+          `${p.brand} ${p.title} ${p.storage} ${p.colorFinish} ${p.sellerCity || ''}`.toLowerCase();
+        if (!tokens.every(t => haystack.includes(t))) {
+          return false;
+        }
       }
       if (priceRange === 'under_500' && p.price >= 500) {
         return false;
@@ -116,7 +185,7 @@ export const CategoriesScreen: React.FC<CategoriesScreenProps> = ({
           return b.id.localeCompare(a.id);
         });
     }
-  }, [products, condition, series, priceRange, sortBy]);
+  }, [products, condition, selectedBrand, selectedModel, cityQuery, searchQuery, priceRange, sortBy]);
 
   return (
     <View style={styles.container}>
@@ -171,29 +240,74 @@ export const CategoriesScreen: React.FC<CategoriesScreenProps> = ({
           })}
         </ScrollView>
 
-        {/* Series / Model */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterRow}>
-          {SERIES_FILTERS.map(f => {
-            const active = f.id === series;
-            return (
-              <TouchableOpacity
-                key={f.id}
-                onPress={() => setSeries(f.id)}
-                style={[styles.filterChip, active && styles.filterChipActive]}>
-                <Text
-                  style={[
-                    styles.filterText,
-                    active && styles.filterTextActive,
-                  ]}>
-                  {f.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+        {/* Accurate Search + City Filter */}
+        <View style={styles.searchRow}>
+          <View style={[styles.searchInputWrap, { flex: 1.3 }]}>
+            <Icon name="magnify" size={16} color={COLORS.primary} />
+            <TextInput
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder="Search exact model, storage..."
+              placeholderTextColor={COLORS.textMuted}
+              style={styles.searchInput}
+            />
+          </View>
+          <View style={[styles.searchInputWrap, { flex: 1 }]}>
+            <Icon name="map-marker-outline" size={16} color={COLORS.primary} />
+            <TextInput
+              value={cityQuery}
+              onChangeText={setCityQuery}
+              placeholder="City (e.g. Colombo)"
+              placeholderTextColor={COLORS.textMuted}
+              style={styles.searchInput}
+            />
+          </View>
+        </View>
+
+        {/* DB Brand & Model Dropdowns */}
+        <View style={styles.dropdownRow}>
+          <TouchableOpacity
+            onPress={() => setBrandModalOpen(true)}
+            style={[
+              styles.dropdownBtn,
+              Boolean(selectedBrand) && styles.dropdownBtnActive,
+            ]}>
+            <Text
+              numberOfLines={1}
+              style={[
+                styles.dropdownBtnText,
+                Boolean(selectedBrand) && styles.dropdownBtnTextActive,
+              ]}>
+              {selectedBrand || 'All Brands'}
+            </Text>
+            <Icon
+              name="chevron-down"
+              size={16}
+              color={selectedBrand ? COLORS.primary : COLORS.textSecondary}
+            />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => setModelModalOpen(true)}
+            style={[
+              styles.dropdownBtn,
+              Boolean(selectedModel) && styles.dropdownBtnActive,
+            ]}>
+            <Text
+              numberOfLines={1}
+              style={[
+                styles.dropdownBtnText,
+                Boolean(selectedModel) && styles.dropdownBtnTextActive,
+              ]}>
+              {selectedModel || 'All Models'}
+            </Text>
+            <Icon
+              name="chevron-down"
+              size={16}
+              color={selectedModel ? COLORS.primary : COLORS.textSecondary}
+            />
+          </TouchableOpacity>
+        </View>
 
         {/* Price Range */}
         <ScrollView
@@ -261,7 +375,7 @@ export const CategoriesScreen: React.FC<CategoriesScreenProps> = ({
         <FlatList
           data={filteredProducts}
           keyExtractor={item => item.id}
-          numColumns={2}
+          numColumns={3}
           columnWrapperStyle={styles.columnWrapper}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
@@ -272,6 +386,114 @@ export const CategoriesScreen: React.FC<CategoriesScreenProps> = ({
           )}
         />
       )}
+
+      {/* Brand Picker Modal */}
+      <Modal
+        visible={brandModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setBrandModalOpen(false)}>
+        <TouchableOpacity
+          activeOpacity={1}
+          onPress={() => setBrandModalOpen(false)}
+          style={styles.modalOverlay}>
+          <View
+            style={styles.modalSheet}
+            onStartShouldSetResponder={() => true}>
+            <Text style={styles.modalTitle}>Select Brand</Text>
+            <TextInput
+              value={brandSearch}
+              onChangeText={setBrandSearch}
+              placeholder="Search brand..."
+              placeholderTextColor={COLORS.textMuted}
+              style={styles.modalSearch}
+            />
+            <FlatList
+              data={['', ...brandOptions]}
+              keyExtractor={item => item || '__all__'}
+              keyboardShouldPersistTaps="handled"
+              renderItem={({ item }) => (
+                <TouchableOpacity
+                  onPress={() => {
+                    setSelectedBrand(item);
+                    setSelectedModel('');
+                    setModelSearch('');
+                    setBrandModalOpen(false);
+                  }}
+                  style={styles.modalItem}>
+                  <Text
+                    style={[
+                      styles.modalItemText,
+                      selectedBrand === item && {
+                        color: COLORS.primary,
+                        fontWeight: '900',
+                      },
+                    ]}>
+                    {item || 'All Brands'}
+                  </Text>
+                  {selectedBrand === item && (
+                    <Icon name="check" size={18} color={COLORS.primary} />
+                  )}
+                </TouchableOpacity>
+              )}
+            />
+          </View>
+        </TouchableOpacity>
+      </Modal>
+
+      {/* Model Picker Modal */}
+      <Modal
+        visible={modelModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setModelModalOpen(false)}>
+        <TouchableOpacity
+          activeOpacity={1}
+          onPress={() => setModelModalOpen(false)}
+          style={styles.modalOverlay}>
+          <View
+            style={styles.modalSheet}
+            onStartShouldSetResponder={() => true}>
+            <Text style={styles.modalTitle}>
+              Select {selectedBrand || 'Phone'} Model
+            </Text>
+            <TextInput
+              value={modelSearch}
+              onChangeText={setModelSearch}
+              placeholder={`Search ${selectedBrand || 'phone'} model...`}
+              placeholderTextColor={COLORS.textMuted}
+              style={styles.modalSearch}
+            />
+            <FlatList
+              data={['', ...modelOptions]}
+              keyExtractor={item => item || '__all_models__'}
+              keyboardShouldPersistTaps="handled"
+              renderItem={({ item }) => (
+                <TouchableOpacity
+                  onPress={() => {
+                    setSelectedModel(item);
+                    setModelModalOpen(false);
+                  }}
+                  style={styles.modalItem}>
+                  <Text
+                    style={[
+                      styles.modalItemText,
+                      selectedModel === item && {
+                        color: COLORS.primary,
+                        fontWeight: '900',
+                      },
+                    ]}>
+                    {item || 'All Models'}
+                  </Text>
+                  {selectedModel === item && (
+                    <Icon name="check" size={18} color={COLORS.primary} />
+                  )}
+                </TouchableOpacity>
+              )}
+            />
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </View>
   );
 };
@@ -316,6 +538,100 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '800',
     color: COLORS.primary,
+  },
+  searchRow: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+    marginTop: SPACING.sm,
+  },
+  searchInputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: COLORS.background,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: 6,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 12,
+    color: COLORS.textPrimary,
+    padding: 0,
+  },
+  dropdownRow: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+    marginTop: SPACING.sm,
+  },
+  dropdownBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: COLORS.background,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 8,
+  },
+  dropdownBtnActive: {
+    borderColor: COLORS.primary,
+    backgroundColor: COLORS.primaryLight,
+  },
+  dropdownBtnText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+  },
+  dropdownBtnTextActive: {
+    color: COLORS.primary,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    justifyContent: 'center',
+    padding: SPACING.lg,
+  },
+  modalSheet: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.lg,
+    maxHeight: '72%',
+  },
+  modalTitle: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: COLORS.textPrimary,
+    marginBottom: SPACING.sm,
+  },
+  modalSearch: {
+    backgroundColor: COLORS.background,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 8,
+    fontSize: 13,
+    color: COLORS.textPrimary,
+    marginBottom: SPACING.sm,
+  },
+  modalItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 11,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.borderLight,
+  },
+  modalItemText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
   },
   filtersContainer: {
     backgroundColor: COLORS.surface,

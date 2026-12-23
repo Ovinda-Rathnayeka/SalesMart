@@ -25,7 +25,7 @@ interface SellPhoneScreenProps {
   onSuccess: (wentToAuction: boolean) => void;
 }
 
-const STORAGES = ['128GB', '256GB', '512GB', '1TB'];
+const STORAGES = ['64GB', '128GB', '256GB', '512GB', '1TB'];
 const COLORS_LIST = [
   'Desert Titanium',
   'Natural Titanium',
@@ -51,7 +51,7 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
   onSuccess,
 }) => {
   const insets = useSafeAreaInsets();
-  const { addListing, showToast } = useStore();
+  const { addListing, showToast, currentUser } = useStore();
 
   // 1. Brand, Model, IMEI
   const [brandId, setBrandId] = useState<number | null>(null);
@@ -72,9 +72,14 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
   useEffect(() => {
     let active = true;
     const q = brandName.trim();
+    if (!q) {
+      setBrandSuggestions([]);
+      setBrandLookupError(false);
+      return;
+    }
     const timer = setTimeout(() => {
       api
-        .getPhoneBrands(q || undefined)
+        .getPhoneBrands(q)
         .then(res => {
           if (active) {
             setBrandLookupError(false);
@@ -143,13 +148,49 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
   const [title, setTitle] = useState('');
   const [ramGb, setRamGb] = useState('8');
   const [storage, setStorage] = useState('256GB');
-  const [colorFinish, setColorFinish] = useState('Natural Titanium');
+  const [colorFinish, setColorFinish] = useState('');
   const [description, setDescription] = useState('');
 
-  // 3. Price & Sunday Auction
+  // 3. Price
   const [price, setPrice] = useState('');
   const [negotiable, setNegotiable] = useState(true);
-  const [isSundayAuction, setIsSundayAuction] = useState(false);
+
+  // Contact Phone Numbers (select 1 or 2)
+  const [availablePhones, setAvailablePhones] = useState<string[]>(() =>
+    currentUser?.phone ? [currentUser.phone] : [],
+  );
+  const [selectedPhones, setSelectedPhones] = useState<string[]>(() =>
+    currentUser?.phone ? [currentUser.phone] : [],
+  );
+  const [extraPhone, setExtraPhone] = useState('');
+
+  const togglePhoneSelection = (num: string) => {
+    setSelectedPhones(prev => {
+      if (prev.includes(num)) {
+        return prev.filter(p => p !== num);
+      }
+      if (prev.length >= 2) {
+        showToast('You can select up to 2 phone numbers');
+        return prev;
+      }
+      return [...prev, num];
+    });
+  };
+
+  const handleAddExtraPhone = () => {
+    const cleaned = extraPhone.trim();
+    if (cleaned.length < 9) {
+      showToast('Enter a valid phone number');
+      return;
+    }
+    if (!availablePhones.includes(cleaned)) {
+      setAvailablePhones(prev => [...prev, cleaned]);
+    }
+    if (!selectedPhones.includes(cleaned) && selectedPhones.length < 2) {
+      setSelectedPhones(prev => [...prev, cleaned]);
+    }
+    setExtraPhone('');
+  };
 
   // 4. Condition (at bottom) & Device Check
   const [condition, setCondition] = useState<PhoneCondition>('second_hand');
@@ -216,7 +257,7 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
     }
     const numericPrice = Number(price);
     if (!numericPrice || numericPrice <= 0) {
-      showToast('Enter a valid price in USD');
+      showToast('Enter a valid price in Rs.');
       return;
     }
 
@@ -248,9 +289,10 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
       faceIdWorking: !faceIdNotWorking,
       description: description.trim(),
       photos,
-      isSundayAuction,
+      contactPhones: selectedPhones,
+      isSundayAuction: false,
     });
-    onSuccess(isSundayAuction);
+    onSuccess(false);
   };
 
   return (
@@ -264,9 +306,9 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
           <Icon name="close" size={22} color={COLORS.textPrimary} />
         </TouchableOpacity>
         <View>
-          <Text style={styles.headerTitle}>Post Phone Ad</Text>
+          <Text style={styles.headerTitle}>Post Your Ad</Text>
           <Text style={styles.headerSub}>
-            SalesMart C2C • IMEI Verified Listing
+            SalesMart • Post Your Phone
           </Text>
         </View>
         <View style={{ width: 34 }} />
@@ -295,8 +337,10 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
             placeholderTextColor={COLORS.textMuted}
             style={styles.input}
           />
-          {brandFocused && brandSuggestions.length > 0 && (
-            <View style={styles.suggestionBox}>
+          {brandFocused &&
+            brandName.trim().length > 0 &&
+            brandSuggestions.length > 0 && (
+              <View style={styles.suggestionBox}>
               {brandSuggestions.slice(0, 6).map(b => (
                 <TouchableOpacity
                   key={`${b.brand_id ?? 'f'}-${b.name}`}
@@ -347,8 +391,10 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
             placeholderTextColor={COLORS.textMuted}
             style={styles.input}
           />
-          {modelFocused && modelSuggestions.length > 0 && (
-            <View style={styles.suggestionBox}>
+          {modelFocused &&
+            model.trim().length > 0 &&
+            modelSuggestions.length > 0 && (
+              <View style={styles.suggestionBox}>
               {modelSuggestions.slice(0, 6).map(m => (
                 <TouchableOpacity
                   key={`${m.model_id ?? 'f'}-${m.name}`}
@@ -496,25 +542,14 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
             </View>
           </View>
 
-          <Text style={[styles.label, { marginTop: SPACING.md }]}>
-            Color / Finish
-          </Text>
-          <View style={styles.chipsWrap}>
-            {COLORS_LIST.map(c => (
-              <TouchableOpacity
-                key={c}
-                onPress={() => setColorFinish(c)}
-                style={[styles.chip, colorFinish === c && styles.chipActive]}>
-                <Text
-                  style={[
-                    styles.chipText,
-                    colorFinish === c && styles.chipTextActive,
-                  ]}>
-                  {c}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+          <Text style={[styles.label, { marginTop: SPACING.md }]}>Color</Text>
+          <TextInput
+            value={colorFinish}
+            onChangeText={setColorFinish}
+            placeholder="e.g. Black, Natural Titanium, White"
+            placeholderTextColor={COLORS.textMuted}
+            style={styles.input}
+          />
 
           <Text style={[styles.label, { marginTop: SPACING.md }]}>
             Description
@@ -530,18 +565,16 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
           />
         </View>
 
-        {/* 3. Price & Negotiable + Sunday Auction */}
+        {/* 3. Price & Negotiable */}
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>3. Pricing</Text>
-          <Text style={styles.label}>
-            {isSundayAuction ? 'Starting Bid Price ($)' : 'Selling Price ($)'}
-          </Text>
+          <Text style={styles.label}>Selling Price (Rs.)</Text>
           <View style={styles.priceRow}>
             <TextInput
               value={price}
               onChangeText={t => setPrice(t.replace(/[^0-9]/g, ''))}
               keyboardType="numeric"
-              placeholder={isSundayAuction ? 'e.g. 650' : 'e.g. 850'}
+              placeholder="e.g. 185000"
               placeholderTextColor={COLORS.textMuted}
               style={[styles.input, { flex: 1 }]}
             />
@@ -561,26 +594,6 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
                 Negotiable
               </Text>
             </TouchableOpacity>
-          </View>
-
-          <View style={styles.auctionBanner}>
-            <View style={{ flex: 1, paddingRight: 10 }}>
-              <View style={styles.auctionTitleRow}>
-                <Icon name="gavel" size={16} color={COLORS.accent} />
-                <Text style={styles.auctionTitle}>
-                  Sunday Night Live Bidding
-                </Text>
-              </View>
-              <Text style={styles.auctionSub}>
-                Let live buyers bid on your phone every Sunday at 9:00 PM!
-              </Text>
-            </View>
-            <Switch
-              value={isSundayAuction}
-              onValueChange={setIsSundayAuction}
-              trackColor={{ false: COLORS.border, true: COLORS.primary }}
-              thumbColor="#FFFFFF"
-            />
           </View>
         </View>
 
@@ -780,20 +793,63 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
           </ScrollView>
         </View>
 
+        {/* 6. Contact Phone Numbers (Select 1 or 2) */}
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>6. Contact Numbers (Select 1 or 2)</Text>
+          {availablePhones.length > 0 && (
+            <View style={styles.checkGrid}>
+              {availablePhones.map(num => {
+                const active = selectedPhones.includes(num);
+                return (
+                  <TouchableOpacity
+                    key={num}
+                    activeOpacity={0.85}
+                    onPress={() => togglePhoneSelection(num)}
+                    style={[styles.checkBox, active && styles.checkBoxActive]}>
+                    <Icon
+                      name={active ? 'checkbox-marked' : 'checkbox-blank-outline'}
+                      size={17}
+                      color={active ? COLORS.primary : COLORS.textMuted}
+                    />
+                    <Text
+                      style={[
+                        styles.checkText,
+                        active && { color: COLORS.primary },
+                      ]}>
+                      {num}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
+          <View style={[styles.comboBox, { marginTop: SPACING.sm }]}>
+            <TextInput
+              value={extraPhone}
+              onChangeText={setExtraPhone}
+              keyboardType="phone-pad"
+              placeholder="Add another phone number..."
+              placeholderTextColor={COLORS.textMuted}
+              style={styles.comboInput}
+            />
+            <TouchableOpacity
+              onPress={handleAddExtraPhone}
+              style={styles.dropdownTrigger}>
+              <Text style={styles.dropdownTriggerText}>Add</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
         <TouchableOpacity
           activeOpacity={0.9}
           onPress={handleSubmit}
           style={styles.submitBtn}>
           <Icon
-            name={isSundayAuction ? 'gavel' : 'check-circle'}
+            name="check-circle"
             size={20}
             color={COLORS.textOnPrimary}
           />
-          <Text style={styles.submitText}>
-            {isSundayAuction
-              ? 'Submit to Sunday Live Auction'
-              : 'Publish Phone Ad'}
-          </Text>
+          <Text style={styles.submitText}>Publish Phone Ad</Text>
         </TouchableOpacity>
       </ScrollView>
 

@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS users (
   email VARCHAR(150) NOT NULL UNIQUE,
   phone VARCHAR(25) NOT NULL UNIQUE,
   address TEXT NULL,
+  city VARCHAR(100) NULL,
   password VARCHAR(255) NOT NULL,
   nic VARCHAR(30) NULL UNIQUE,
   user_type ENUM('admin', 'reseller', 'topseller', 'authorized', 'workers') NOT NULL DEFAULT 'reseller',
@@ -36,6 +37,17 @@ CREATE TABLE IF NOT EXISTS phone_models (
   CONSTRAINT fk_phone_models_brand FOREIGN KEY (brand_id) REFERENCES phone_brands(brand_id) ON DELETE CASCADE,
   UNIQUE KEY uq_brand_model (brand_id, name),
   INDEX idx_phone_models_brand_pop (brand_id, is_popular DESC, released_year DESC, name ASC)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS otp_codes (
+  otp_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  phone VARCHAR(150) NOT NULL,
+  otp_hash VARCHAR(64) NOT NULL,
+  expires_at DATETIME NOT NULL,
+  attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  verified BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_otp_phone_created (phone, created_at DESC)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS mobile_ads (

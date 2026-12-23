@@ -1,20 +1,20 @@
 export const COLORS = {
-  // Modern Vibrant SalesMart Palette (Obsidian Navy + Electric Coral-Orange + Neon Cyan)
-  primary: '#FF4D00',
-  primaryDark: '#D93B00',
-  primaryLight: '#FFF1EB',
-  secondary: '#0B1120', // Deep Obsidian Midnight
-  secondarySoft: '#162036',
-  accent: '#FFB800', // Gold highlight
+  // Modern Clean SalesMart Palette (Emerald Green + Crisp White + Deep Slate)
+  primary: '#16A34A',
+  primaryDark: '#15803D',
+  primaryLight: '#DCFCE7',
+  secondary: '#0F172A', // Deep Slate
+  secondarySoft: '#1E293B',
+  accent: '#F59E0B', // Gold highlight
   cyan: '#0EA5E9', // Modern tech cyan accent
   flashRed: '#E11D48', // Live Bid / Flash Deal crimson
-  success: '#10B981', // IMEI Verified / In Stock
-  successLight: '#ECFDF5',
+  success: '#16A34A', // IMEI Verified / In Stock
+  successLight: '#DCFCE7',
   info: '#2563EB',
   infoLight: '#EFF6FF',
 
   // Surfaces & Neutrals
-  background: '#F3F6FA',
+  background: '#F8FAFC',
   surface: '#FFFFFF',
   surfaceElevated: '#FFFFFF',
   border: '#E2E8F0',
