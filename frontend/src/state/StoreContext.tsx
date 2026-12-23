@@ -445,6 +445,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
       try {
         const res = await api.updateProfile(payload, authToken);
         setCurrentUser(res.user);
+        AsyncStorage.setItem(
+          AUTH_STORAGE_KEY,
+          JSON.stringify({ token: authToken, user: res.user }),
+        ).catch(() => {});
         showToast('Profile updated');
         return true;
       } catch (err: any) {

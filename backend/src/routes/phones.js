@@ -381,16 +381,16 @@ router.post('/generate-description', async (req, res) => {
       return res.status(500).json({ error: 'Gemini API key is not configured' });
     }
     const d = req.body || {};
-    const prompt = `Write a short, attractive, honest 2-3 sentence phone listing description for a Sri Lankan marketplace based on these exact details (do not invent anything):
+    const prompt = `Format the following phone listing details as a clean, attractive, short bulleted spec list (using "•" bullets, 1 short intro line, no markdown bolding **):
 Brand: ${d.brandName || ''}
 Model: ${d.model || ''}
 Condition: ${d.condition === 'brand_new' ? 'Brand New' : 'Second-Hand / Used'}
-Storage: ${d.storage || ''}, RAM: ${d.ramGb || ''}GB, Color: ${d.colorFinish || ''}
+Storage: ${d.storage || ''} | RAM: ${d.ramGb || ''}GB | Color: ${d.colorFinish || ''}
 Battery Health: ${d.batteryHealth || ''}%
 Warranty: ${d.warranty || 'None'}
 Price: Rs. ${d.price || ''}
-Device Check: Front Cam ${d.frontCam || 'working'}, Back Cam ${d.backCam || 'working'}, Back Glass ${d.backGlass || 'working'}, Display ${d.displayStatus || 'working'}, Battery ${d.batteryStatus || 'working'}, Face ID ${d.faceIdStatus || 'working'}, Motherboard ${d.motherboardStatus || 'working'}
-Connectivity: ${d.networkSupport || '5G'}, ${d.simType || 'Physical SIM'}, Wi-Fi ${d.wifiWorking ? 'working' : 'not working'}, Bluetooth ${d.bluetoothWorking ? 'working' : 'not working'}.`;
+Device Check: Front Cam (${d.frontCam || 'working'}), Back Cam (${d.backCam || 'working'}), Back Glass (${d.backGlass || 'working'}), Display (${d.displayStatus || 'working'}), Battery (${d.batteryStatus || 'working'}), Face ID (${d.faceIdStatus || 'working'}), Motherboard (${d.motherboardStatus || 'working'})
+Connectivity: ${d.networkSupport || '5G'}, ${d.simType || 'Physical SIM'}, Wi-Fi (${d.wifiWorking ? 'working' : 'not working'}), Bluetooth (${d.bluetoothWorking ? 'working' : 'not working'}).`;
 
     const gemRes = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`,
