@@ -8,6 +8,8 @@ export interface ApiUser {
   email: string;
   phone: string;
   address?: string | null;
+  province?: string | null;
+  district?: string | null;
   city?: string | null;
   nic?: string | null;
   user_type: 'admin' | 'reseller' | 'topseller' | 'authorized' | 'workers';
@@ -127,7 +129,10 @@ export const api = {
       lastname?: string;
       phone?: string;
       address?: string;
+      province?: string;
+      district?: string;
       city?: string;
+      nic?: string;
     },
     token: string,
   ) =>

@@ -8,6 +8,7 @@ import { SplashScreen } from './src/components/SplashScreen';
 import { ToastBanner } from './src/components/ToastBanner';
 import { AccountScreen } from './src/screens/AccountScreen';
 import { AuthScreen } from './src/screens/AuthScreen';
+import { PersonalDetailsScreen } from './src/screens/PersonalDetailsScreen';
 import { CategoriesScreen } from './src/screens/CategoriesScreen';
 import { ChatScreen } from './src/screens/ChatScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
@@ -31,6 +32,7 @@ type RootStackParamList = {
   Messages: undefined;
   Auth: { initialMode?: 'login' | 'register' } | undefined;
   Account: { openAuth?: boolean } | undefined;
+  PersonalDetails: undefined;
   Chat: { conversationId: string };
   MyAds: { status: AdStatus };
 };
@@ -176,8 +178,16 @@ export default function App() {
                   onOpenAuth={() =>
                     navigation.navigate('Auth', { initialMode: 'login' })
                   }
+                  onOpenPersonalDetails={() =>
+                    navigation.navigate('PersonalDetails')
+                  }
                   onOpenAds={status => navigation.navigate('MyAds', { status })}
                 />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="PersonalDetails">
+              {({ navigation }) => (
+                <PersonalDetailsScreen onBack={() => navigation.goBack()} />
               )}
             </Stack.Screen>
             <Stack.Screen name="MyAds">

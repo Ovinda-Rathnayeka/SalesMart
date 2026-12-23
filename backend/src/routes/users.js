@@ -6,7 +6,7 @@ const { requireAuth, requireRole } = require('../middleware/auth');
 const router = express.Router();
 
 const PUBLIC_USER_COLS =
-  'user_id, username, firstname, lastname, email, phone, address, city, nic, user_type, status, created_at, updated_at';
+  'user_id, username, firstname, lastname, email, phone, address, province, district, city, nic, user_type, status, created_at, updated_at';
 
 // GET /api/users (Admin / Workers)
 router.get('/', requireAuth, requireRole('admin', 'workers'), async (req, res) => {
@@ -70,7 +70,7 @@ router.patch(
 // PATCH /api/users/me (Update own profile / password)
 router.patch('/me', requireAuth, async (req, res) => {
   try {
-    const { firstname, lastname, phone, address, city, password } = req.body;
+    const { firstname, lastname, phone, address, province, district, city, nic, password } = req.body;
     const fields = [];
     const params = [];
 
@@ -90,9 +90,21 @@ router.patch('/me', requireAuth, async (req, res) => {
       fields.push('address = ?');
       params.push(address);
     }
+    if (province !== undefined) {
+      fields.push('province = ?');
+      params.push(province ? String(province).trim() : null);
+    }
+    if (district !== undefined) {
+      fields.push('district = ?');
+      params.push(district ? String(district).trim() : null);
+    }
     if (city !== undefined) {
       fields.push('city = ?');
       params.push(city ? String(city).trim() : null);
+    }
+    if (nic !== undefined) {
+      fields.push('nic = ?');
+      params.push(nic ? String(nic).trim() : null);
     }
     if (password) {
       if (String(password).length < 6) {

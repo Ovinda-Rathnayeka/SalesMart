@@ -92,7 +92,10 @@ interface StoreContextValue {
     lastname?: string;
     phone?: string;
     address?: string;
+    province?: string;
+    district?: string;
     city?: string;
+    nic?: string;
   }) => Promise<boolean>;
   setSelectedCategory: (category: CategoryId) => void;
   addToCart: (product: Product, variant?: string, qty?: number) => void;
@@ -430,7 +433,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
       lastname?: string;
       phone?: string;
       address?: string;
+      province?: string;
+      district?: string;
       city?: string;
+      nic?: string;
     }) => {
       if (!authToken) {
         showToast('Please sign in first');

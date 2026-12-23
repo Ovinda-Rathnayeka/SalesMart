@@ -21,11 +21,11 @@ interface AccountScreenProps {
   onOpenAds: (status: AdStatus) => void;
   initialOpenAuth?: boolean;
   onOpenAuth?: () => void;
+  onOpenPersonalDetails?: () => void;
 }
 
-const MENU_ITEMS: { label: string; icon: IconName; value: string }[] = [
-  { label: 'Warranty Vault', icon: 'shield-check-outline', value: '2 devices' },
-  { label: 'Payment Methods', icon: 'wallet-outline', value: 'Visa ••42' },
+const MENU_ITEMS: { label: string; icon: IconName; value: string; action?: 'personal' }[] = [
+  { label: 'Personal Details', icon: 'account-details-outline', value: 'Edit', action: 'personal' },
   { label: '24/7 Tech Support', icon: 'headset', value: 'Online' },
 ];
 
@@ -33,6 +33,7 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
   onOpenAds,
   initialOpenAuth = false,
   onOpenAuth,
+  onOpenPersonalDetails,
 }) => {
   const insets = useSafeAreaInsets();
   const {
@@ -65,6 +66,8 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
       currentUser.email,
       currentUser.phone,
       currentUser.address,
+      currentUser.province,
+      currentUser.district,
       currentUser.city,
       currentUser.nic,
     ];
@@ -80,6 +83,10 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
         setAuthMode('login');
         setAuthModalOpen(true);
       }
+      return;
+    }
+    if (onOpenPersonalDetails) {
+      onOpenPersonalDetails();
       return;
     }
     setEditFirstName(currentUser.firstname || '');
@@ -206,19 +213,19 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
             </Text>
           </View>
           <View style={styles.profileInfo}>
-            <Text style={styles.name}>
-              {currentUser
-                ? `${currentUser.firstname} ${currentUser.lastname}`
-                : 'Guest Member'}
-            </Text>
-            <View style={styles.tierPill}>
-              <Icon name="crown" size={13} color={COLORS.accent} />
-              <Text style={styles.tierText}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text style={styles.name}>
                 {currentUser
-                  ? `${currentUser.user_type.toUpperCase()} • @${
-                      currentUser.username
-                    }`
-                  : 'SalesMart VIP'}
+                  ? `${currentUser.firstname} ${currentUser.lastname}`
+                  : 'Guest Member'}
+              </Text>
+              {currentUser && profileCompletion === 100 && (
+                <Icon name="check-decagram" size={18} color="#22C55E" />
+              )}
+            </View>
+            <View style={styles.tierPill}>
+              <Text style={styles.tierText}>
+                {currentUser ? `@${currentUser.username}` : 'SalesMart'}
               </Text>
             </View>
           </View>
@@ -306,7 +313,13 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
         {MENU_ITEMS.map((item, idx) => (
           <TouchableOpacity
             key={item.label}
-            onPress={() => showToast(`${item.label} (Active)`)}
+            onPress={() => {
+              if (item.action === 'personal') {
+                openEditProfile();
+              } else {
+                showToast(`${item.label} (Active)`);
+              }
+            }}
             style={[
               styles.menuRow,
               idx === MENU_ITEMS.length - 1 && styles.menuRowLast,

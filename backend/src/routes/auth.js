@@ -67,7 +67,7 @@ const VALID_USER_TYPES = [
 const VALID_STATUSES = ['active', 'inactive'];
 
 const PUBLIC_USER_COLS =
-  'user_id, username, firstname, lastname, email, phone, address, city, nic, user_type, status, created_at, updated_at';
+  'user_id, username, firstname, lastname, email, phone, address, province, district, city, nic, user_type, status, created_at, updated_at';
 
 // GET /api/auth/check-availability?username=...&email=...&phone=...
 router.get('/check-availability', async (req, res) => {

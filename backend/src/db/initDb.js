@@ -35,12 +35,23 @@ async function initDb() {
 
     const [userCols] = await connection.query(
       `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
-       WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'users' AND COLUMN_NAME = 'city'`,
+       WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'users' AND COLUMN_NAME IN ('city', 'province', 'district')`,
       [dbName],
     );
-    if (userCols.length === 0) {
+    const existingUserCols = new Set(userCols.map(c => c.COLUMN_NAME));
+    if (!existingUserCols.has('province')) {
       await connection.query(
-        'ALTER TABLE users ADD COLUMN city VARCHAR(100) NULL AFTER address',
+        'ALTER TABLE users ADD COLUMN province VARCHAR(80) NULL AFTER address',
+      );
+    }
+    if (!existingUserCols.has('district')) {
+      await connection.query(
+        'ALTER TABLE users ADD COLUMN district VARCHAR(80) NULL AFTER province',
+      );
+    }
+    if (!existingUserCols.has('city')) {
+      await connection.query(
+        'ALTER TABLE users ADD COLUMN city VARCHAR(100) NULL AFTER district',
       );
     }
 
