@@ -373,6 +373,50 @@ router.get('/models', async (req, res) => {
   return res.json({ models: filtered });
 });
 
+// POST /api/phones/generate-description (AI description via Gemini)
+router.post('/generate-description', async (req, res) => {
+  try {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return res.status(500).json({ error: 'Gemini API key is not configured' });
+    }
+    const d = req.body || {};
+    const prompt = `Write a short, attractive, honest 2-3 sentence phone listing description for a Sri Lankan marketplace based on these exact details (do not invent anything):
+Brand: ${d.brandName || ''}
+Model: ${d.model || ''}
+Condition: ${d.condition === 'brand_new' ? 'Brand New' : 'Second-Hand / Used'}
+Storage: ${d.storage || ''}, RAM: ${d.ramGb || ''}GB, Color: ${d.colorFinish || ''}
+Battery Health: ${d.batteryHealth || ''}%
+Warranty: ${d.warranty || 'None'}
+Price: Rs. ${d.price || ''}
+Device Check: Front Cam ${d.frontCam || 'working'}, Back Cam ${d.backCam || 'working'}, Back Glass ${d.backGlass || 'working'}, Display ${d.displayStatus || 'working'}, Battery ${d.batteryStatus || 'working'}, Face ID ${d.faceIdStatus || 'working'}, Motherboard ${d.motherboardStatus || 'working'}
+Connectivity: ${d.networkSupport || '5G'}, ${d.simType || 'Physical SIM'}, Wi-Fi ${d.wifiWorking ? 'working' : 'not working'}, Bluetooth ${d.bluetoothWorking ? 'working' : 'not working'}.`;
+
+    const gemRes = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+        }),
+      },
+    );
+    const gemData = await gemRes.json().catch(() => ({}));
+    const text =
+      gemData?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+    if (!gemRes.ok || !text) {
+      return res.status(502).json({
+        error: gemData?.error?.message || 'Failed to generate description',
+      });
+    }
+    return res.json({ description: text });
+  } catch (err) {
+    console.error('Gemini description error:', err);
+    return res.status(500).json({ error: 'Failed to generate description' });
+  }
+});
+
 // GET /api/phones/admin/ads?status=pending
 router.get('/admin/ads', async (req, res) => {
   try {

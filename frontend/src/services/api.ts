@@ -181,6 +181,12 @@ export const api = {
       token,
     ),
 
+  generatePhoneDescription: (payload: Record<string, any>) =>
+    apiRequest<{ description: string }>('/api/phones/generate-description', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
   updateAdStatus: (
     adId: string | number,
     ad_status: 'active' | 'deactive' | 'deleted',

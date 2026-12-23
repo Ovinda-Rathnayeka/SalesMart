@@ -28,6 +28,7 @@ interface SellPhoneScreenProps {
 }
 
 const STORAGES = ['64GB', '128GB', '256GB', '512GB', '1TB'];
+const RAM_OPTIONS = ['1', '2', '3', '4', '6', '8', '12', '16', '24'];
 const COLORS_LIST = [
   'Desert Titanium',
   'Natural Titanium',
@@ -165,6 +166,46 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
     currentUser?.phone ? [currentUser.phone] : [],
   );
   const [extraPhone, setExtraPhone] = useState('');
+  const [generatingDesc, setGeneratingDesc] = useState(false);
+
+  const handleGenerateDescription = async () => {
+    if (!brandName.trim() || !model.trim()) {
+      showToast('Select brand and model first');
+      return;
+    }
+    setGeneratingDesc(true);
+    try {
+      const res = await api.generatePhoneDescription({
+        brandName: brandName.trim(),
+        model: model.trim(),
+        condition,
+        storage,
+        ramGb,
+        colorFinish: colorFinish.trim(),
+        batteryHealth,
+        warranty,
+        price,
+        frontCam,
+        backCam,
+        backGlass,
+        displayStatus,
+        batteryStatus,
+        faceIdStatus,
+        motherboardStatus,
+        wifiWorking,
+        bluetoothWorking,
+        simType,
+        networkSupport,
+      });
+      if (res.description) {
+        setDescription(res.description);
+      }
+    } catch (err: any) {
+      showToast(err.message || 'Failed to generate description');
+    } finally {
+      setGeneratingDesc(false);
+    }
+  };
 
   const needsLocation =
     !currentUser?.city?.trim() || !currentUser?.address?.trim();
@@ -223,12 +264,18 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
   // 4. Condition (at bottom) & Device Check
   const [condition, setCondition] = useState<PhoneCondition>('second_hand');
   const [batteryHealth, setBatteryHealth] = useState('92');
-  const [frontCamReplaced, setFrontCamReplaced] = useState(false);
-  const [backCamReplaced, setBackCamReplaced] = useState(false);
-  const [backGlassReplaced, setBackGlassReplaced] = useState(false);
-  const [displayReplaced, setDisplayReplaced] = useState(false);
-  const [batteryReplaced, setBatteryReplaced] = useState(false);
-  const [faceIdNotWorking, setFaceIdNotWorking] = useState(false);
+  const [frontCam, setFrontCam] = useState<'working' | 'replaced' | 'not_working'>('working');
+  const [backCam, setBackCam] = useState<'working' | 'replaced' | 'not_working'>('working');
+  const [backGlass, setBackGlass] = useState<'working' | 'replaced' | 'not_working'>('working');
+  const [displayStatus, setDisplayStatus] = useState<'working' | 'replaced' | 'not_working'>('working');
+  const [batteryStatus, setBatteryStatus] = useState<'working' | 'replaced' | 'not_working'>('working');
+  const [faceIdStatus, setFaceIdStatus] = useState<'working' | 'replaced' | 'not_working'>('working');
+  const [motherboardStatus, setMotherboardStatus] = useState<'working' | 'replaced' | 'not_working'>('working');
+
+  const [wifiWorking, setWifiWorking] = useState(true);
+  const [bluetoothWorking, setBluetoothWorking] = useState(true);
+  const [simType, setSimType] = useState<'Physical SIM' | 'eSIM' | 'Dual (Physical + eSIM)'>('Physical SIM');
+  const [networkSupport, setNetworkSupport] = useState<'4G' | '5G'>('5G');
 
   // 5. Warranty Dropdown
   const [warranty, setWarranty] = useState('7 Days');
@@ -283,7 +330,7 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
       showToast('Please enter a valid 15-digit IMEI number');
       return;
     }
-    const numericPrice = Number(price);
+    const numericPrice = Number(price.replace(/,/g, ''));
     if (!numericPrice || numericPrice <= 0) {
       showToast('Enter a valid price in Rs.');
       return;
@@ -309,13 +356,19 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
       price: numericPrice,
       negotiable,
       warranty,
-      frontCamReplaced,
-      backCamReplaced,
-      backGlassReplaced,
-      displayReplaced,
-      batteryReplaced,
-      faceIdWorking: !faceIdNotWorking,
-      description: description.trim(),
+      frontCamReplaced: frontCam === 'replaced',
+      backCamReplaced: backCam === 'replaced',
+      backGlassReplaced: backGlass === 'replaced',
+      displayReplaced: displayStatus === 'replaced',
+      batteryReplaced: batteryStatus === 'replaced',
+      faceIdWorking: faceIdStatus === 'working',
+      description: [
+        description.trim(),
+        `Connectivity: ${networkSupport}, ${simType}, Wi-Fi ${wifiWorking ? 'Working' : 'Not Working'}, Bluetooth ${bluetoothWorking ? 'Working' : 'Not Working'}`,
+        `Motherboard: ${motherboardStatus}`,
+      ]
+        .filter(Boolean)
+        .join('\n'),
       photos,
       contactPhones: selectedPhones,
       isSundayAuction: false,
@@ -536,38 +589,40 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
             style={styles.input}
           />
 
-          <View style={styles.row2}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.label}>RAM (GB)</Text>
-              <TextInput
-                value={ramGb}
-                onChangeText={t => setRamGb(t.replace(/\D/g, ''))}
-                keyboardType="numeric"
-                maxLength={2}
-                placeholder="e.g. 8"
-                placeholderTextColor={COLORS.textMuted}
-                style={styles.input}
-              />
-            </View>
-            <View style={{ flex: 1.5 }}>
-              <Text style={styles.label}>Storage</Text>
-              <View style={styles.chipsWrap}>
-                {STORAGES.map(s => (
-                  <TouchableOpacity
-                    key={s}
-                    onPress={() => setStorage(s)}
-                    style={[styles.chip, storage === s && styles.chipActive]}>
-                    <Text
-                      style={[
-                        styles.chipText,
-                        storage === s && styles.chipTextActive,
-                      ]}>
-                      {s}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
+          <Text style={[styles.label, { marginTop: SPACING.md }]}>RAM</Text>
+          <View style={styles.chipsWrap}>
+            {RAM_OPTIONS.map(r => (
+              <TouchableOpacity
+                key={r}
+                onPress={() => setRamGb(r)}
+                style={[styles.chip, ramGb === r && styles.chipActive]}>
+                <Text
+                  style={[
+                    styles.chipText,
+                    ramGb === r && styles.chipTextActive,
+                  ]}>
+                  {r}GB
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          <Text style={[styles.label, { marginTop: SPACING.md }]}>Storage</Text>
+          <View style={styles.chipsWrap}>
+            {STORAGES.map(s => (
+              <TouchableOpacity
+                key={s}
+                onPress={() => setStorage(s)}
+                style={[styles.chip, storage === s && styles.chipActive]}>
+                <Text
+                  style={[
+                    styles.chipText,
+                    storage === s && styles.chipTextActive,
+                  ]}>
+                  {s}
+                </Text>
+              </TouchableOpacity>
+            ))}
           </View>
 
           <Text style={[styles.label, { marginTop: SPACING.md }]}>Color</Text>
@@ -578,19 +633,6 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
             placeholderTextColor={COLORS.textMuted}
             style={styles.input}
           />
-
-          <Text style={[styles.label, { marginTop: SPACING.md }]}>
-            Description
-          </Text>
-          <TextInput
-            value={description}
-            onChangeText={setDescription}
-            multiline
-            numberOfLines={3}
-            placeholder="Full box, original cable, clean condition, Face ID / True Tone working..."
-            placeholderTextColor={COLORS.textMuted}
-            style={[styles.input, styles.textArea]}
-          />
         </View>
 
         {/* 3. Price & Negotiable */}
@@ -600,9 +642,12 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
           <View style={styles.priceRow}>
             <TextInput
               value={price}
-              onChangeText={t => setPrice(t.replace(/[^0-9]/g, ''))}
+              onChangeText={t => {
+                const digits = t.replace(/\D/g, '');
+                setPrice(digits ? Number(digits).toLocaleString('en-US') : '');
+              }}
               keyboardType="numeric"
-              placeholder="e.g. 185000"
+              placeholder="e.g. 185,000"
               placeholderTextColor={COLORS.textMuted}
               style={[styles.input, { flex: 1 }]}
             />
@@ -694,70 +739,130 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
               />
 
               <Text style={[styles.label, { marginTop: SPACING.md }]}>
-                Device Check (Tap if Replaced / Issue)
+                Device Check (Select Status)
               </Text>
-              <View style={styles.checkGrid}>
+              <View style={{ gap: 10 }}>
                 {[
-                  {
-                    label: 'Front Cam Replaced',
-                    val: frontCamReplaced,
-                    toggle: () => setFrontCamReplaced(v => !v),
-                  },
-                  {
-                    label: 'Back Cam Replaced',
-                    val: backCamReplaced,
-                    toggle: () => setBackCamReplaced(v => !v),
-                  },
-                  {
-                    label: 'Back Glass Replaced',
-                    val: backGlassReplaced,
-                    toggle: () => setBackGlassReplaced(v => !v),
-                  },
-                  {
-                    label: 'Display Replaced',
-                    val: displayReplaced,
-                    toggle: () => setDisplayReplaced(v => !v),
-                  },
-                  {
-                    label: 'Battery Replaced',
-                    val: batteryReplaced,
-                    toggle: () => setBatteryReplaced(v => !v),
-                  },
-                  {
-                    label: 'Face ID Not Working',
-                    val: faceIdNotWorking,
-                    toggle: () => setFaceIdNotWorking(v => !v),
-                  },
-                ].map(item => (
-                  <TouchableOpacity
-                    key={item.label}
-                    activeOpacity={0.85}
-                    onPress={item.toggle}
-                    style={[
-                      styles.checkBox,
-                      item.val && styles.checkBoxActive,
-                    ]}>
-                    <Icon
-                      name={
-                        item.val
-                          ? 'checkbox-marked'
-                          : 'checkbox-blank-outline'
-                      }
-                      size={17}
-                      color={item.val ? COLORS.flashRed : COLORS.textMuted}
-                    />
-                    <Text
-                      style={[
-                        styles.checkText,
-                        item.val && styles.checkTextActive,
-                      ]}>
-                      {item.label}
-                    </Text>
-                  </TouchableOpacity>
+                  { label: 'Front Cam', val: frontCam, set: setFrontCam },
+                  { label: 'Back Cam', val: backCam, set: setBackCam },
+                  { label: 'Back Glass', val: backGlass, set: setBackGlass },
+                  { label: 'Display', val: displayStatus, set: setDisplayStatus },
+                  { label: 'Battery', val: batteryStatus, set: setBatteryStatus },
+                  { label: 'Face ID / Biometrics', val: faceIdStatus, set: setFaceIdStatus },
+                  { label: 'Motherboard', val: motherboardStatus, set: setMotherboardStatus },
+                ].map(part => (
+                  <View key={part.label} style={styles.partRow}>
+                    <Text style={styles.partLabel}>{part.label}</Text>
+                    <View style={styles.partOptions}>
+                      {(
+                        [
+                          { id: 'working', text: 'Working' },
+                          { id: 'replaced', text: 'Replaced' },
+                          { id: 'not_working', text: 'Not Working' },
+                        ] as const
+                      ).map(opt => {
+                        const active = part.val === opt.id;
+                        return (
+                          <TouchableOpacity
+                            key={opt.id}
+                            onPress={() => part.set(opt.id)}
+                            style={[
+                              styles.partPill,
+                              active &&
+                                (opt.id === 'working'
+                                  ? styles.partPillGreen
+                                  : opt.id === 'replaced'
+                                  ? styles.partPillAmber
+                                  : styles.partPillRed),
+                            ]}>
+                            <Text
+                              style={[
+                                styles.partPillText,
+                                active && { color: '#FFFFFF' },
+                              ]}>
+                              {opt.text}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  </View>
                 ))}
               </View>
             </View>
           )}
+
+          {/* Connectivity & SIM */}
+          <Text style={[styles.label, { marginTop: SPACING.md }]}>
+            Connectivity &amp; Network
+          </Text>
+          <View style={styles.partRow}>
+            <Text style={styles.partLabel}>Wi-Fi</Text>
+            <View style={styles.partOptions}>
+              <TouchableOpacity
+                onPress={() => setWifiWorking(true)}
+                style={[styles.partPill, wifiWorking && styles.partPillGreen]}>
+                <Text style={[styles.partPillText, wifiWorking && { color: '#FFFFFF' }]}>
+                  Working
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setWifiWorking(false)}
+                style={[styles.partPill, !wifiWorking && styles.partPillRed]}>
+                <Text style={[styles.partPillText, !wifiWorking && { color: '#FFFFFF' }]}>
+                  Not Working
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <View style={[styles.partRow, { marginTop: 8 }]}>
+            <Text style={styles.partLabel}>Bluetooth</Text>
+            <View style={styles.partOptions}>
+              <TouchableOpacity
+                onPress={() => setBluetoothWorking(true)}
+                style={[styles.partPill, bluetoothWorking && styles.partPillGreen]}>
+                <Text style={[styles.partPillText, bluetoothWorking && { color: '#FFFFFF' }]}>
+                  Working
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setBluetoothWorking(false)}
+                style={[styles.partPill, !bluetoothWorking && styles.partPillRed]}>
+                <Text style={[styles.partPillText, !bluetoothWorking && { color: '#FFFFFF' }]}>
+                  Not Working
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <Text style={[styles.label, { marginTop: SPACING.sm }]}>SIM Type</Text>
+          <View style={styles.chipsWrap}>
+            {(['Physical SIM', 'eSIM', 'Dual (Physical + eSIM)'] as const).map(s => (
+              <TouchableOpacity
+                key={s}
+                onPress={() => setSimType(s)}
+                style={[styles.chip, simType === s && styles.chipActive]}>
+                <Text style={[styles.chipText, simType === s && styles.chipTextActive]}>
+                  {s}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          <Text style={[styles.label, { marginTop: SPACING.sm }]}>Network Support</Text>
+          <View style={styles.chipsWrap}>
+            {(['4G', '5G'] as const).map(net => (
+              <TouchableOpacity
+                key={net}
+                onPress={() => setNetworkSupport(net)}
+                style={[styles.chip, networkSupport === net && styles.chipActive]}>
+                <Text style={[styles.chipText, networkSupport === net && styles.chipTextActive]}>
+                  {net}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
 
           <Text style={[styles.label, { marginTop: SPACING.md }]}>
             Warranty
@@ -778,10 +883,43 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
           </TouchableOpacity>
         </View>
 
-        {/* 5. Photos (Up to 5 Photos at the bottom) */}
+        {/* Description (Above Photos) with Gemini AI */}
         <View style={styles.card}>
           <View style={styles.photosHead}>
-            <Text style={styles.sectionTitle}>5. Phone Photos</Text>
+            <Text style={styles.sectionTitle}>Description</Text>
+            <TouchableOpacity
+              disabled={generatingDesc}
+              onPress={handleGenerateDescription}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 4,
+                backgroundColor: COLORS.primaryLight,
+                paddingHorizontal: 10,
+                paddingVertical: 5,
+                borderRadius: RADIUS.full,
+              }}>
+              <Icon name="auto-fix" size={14} color={COLORS.primary} />
+              <Text style={{ fontSize: 11, fontWeight: '800', color: COLORS.primary }}>
+                {generatingDesc ? 'Generating...' : 'AI Generate'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+          <TextInput
+            value={description}
+            onChangeText={setDescription}
+            multiline
+            numberOfLines={4}
+            placeholder="Tap 'AI Generate' to auto-write from your details, or type your own..."
+            placeholderTextColor={COLORS.textMuted}
+            style={[styles.input, styles.textArea]}
+          />
+        </View>
+
+        {/* Photos */}
+        <View style={styles.card}>
+          <View style={styles.photosHead}>
+            <Text style={styles.sectionTitle}>Photos</Text>
             <Text style={styles.photoCount}>
               {photos.length}/{MAX_PHOTOS} added
             </Text>
@@ -1268,6 +1406,47 @@ const styles = StyleSheet.create({
   condTextActive: {
     color: COLORS.primary,
     fontWeight: '800',
+  },
+  partRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  partLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    flex: 1,
+  },
+  partOptions: {
+    flexDirection: 'row',
+    gap: 5,
+  },
+  partPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.background,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  partPillGreen: {
+    backgroundColor: COLORS.success,
+    borderColor: COLORS.success,
+  },
+  partPillAmber: {
+    backgroundColor: '#D97706',
+    borderColor: '#D97706',
+  },
+  partPillRed: {
+    backgroundColor: COLORS.flashRed,
+    borderColor: COLORS.flashRed,
+  },
+  partPillText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: COLORS.textSecondary,
   },
   checkGrid: {
     flexDirection: 'row',
