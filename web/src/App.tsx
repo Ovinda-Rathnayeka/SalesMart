@@ -30,6 +30,7 @@ export function App() {
   const [rejectTarget, setRejectTarget] = useState<AdminAd | null>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [previewAd, setPreviewAd] = useState<AdminAd | null>(null);
 
   const loadAds = async (status = filter) => {
     setLoading(true);
@@ -248,7 +249,24 @@ export function App() {
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', gap: 8 }}>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <button
+                    title="View Ad Image"
+                    onClick={() => setPreviewAd(ad)}
+                    style={{
+                      background: '#F1F5F9',
+                      color: '#0F172A',
+                      border: '1px solid #CBD5E1',
+                      borderRadius: 8,
+                      padding: '9px 12px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 5,
+                    }}>
+                    👁 View
+                  </button>
                   {ad.ad_status !== 'active' && (
                     <button
                       disabled={submitting}
@@ -290,6 +308,72 @@ export function App() {
           </div>
         )}
       </main>
+
+      {previewAd && (
+        <div
+          onClick={() => setPreviewAd(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(15, 23, 42, 0.72)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 20,
+            zIndex: 50,
+          }}>
+          <div
+            onClick={e => e.stopPropagation()}
+            style={{
+              background: '#FFFFFF',
+              borderRadius: 14,
+              padding: 16,
+              maxWidth: 540,
+              width: '100%',
+            }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 12,
+              }}>
+              <strong style={{ fontSize: 16, color: '#0F172A' }}>
+                {previewAd.title}
+              </strong>
+              <button
+                onClick={() => setPreviewAd(null)}
+                style={{
+                  background: '#F1F5F9',
+                  border: 'none',
+                  borderRadius: 8,
+                  padding: '6px 10px',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}>
+                ✕
+              </button>
+            </div>
+            {previewAd.image_url ? (
+              <img
+                src={previewAd.image_url}
+                alt={previewAd.title}
+                style={{
+                  width: '100%',
+                  maxHeight: '70vh',
+                  objectFit: 'contain',
+                  borderRadius: 10,
+                  background: '#F8FAFC',
+                }}
+              />
+            ) : (
+              <p style={{ color: '#64748B', textAlign: 'center', padding: 24 }}>
+                No image uploaded for this ad.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
 
       {rejectTarget && (
         <div
