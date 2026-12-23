@@ -144,7 +144,7 @@ export const PersonalDetailsScreen: React.FC<PersonalDetailsScreenProps> = ({
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Location &amp; Address</Text>
 
-          <Text style={styles.label}>Province (9 Provinces)</Text>
+          <Text style={styles.label}>Province</Text>
           <TouchableOpacity
             onPress={() => setPicker('province')}
             style={styles.selectBtn}>
@@ -158,7 +158,7 @@ export const PersonalDetailsScreen: React.FC<PersonalDetailsScreenProps> = ({
             <Icon name="chevron-down" size={20} color={COLORS.textSecondary} />
           </TouchableOpacity>
 
-          <Text style={styles.label}>District (25 Districts)</Text>
+          <Text style={styles.label}>District</Text>
           <TouchableOpacity
             onPress={() => setPicker('district')}
             style={styles.selectBtn}>

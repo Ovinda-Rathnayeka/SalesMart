@@ -103,8 +103,9 @@ router.patch('/me', requireAuth, async (req, res) => {
       params.push(city ? String(city).trim() : null);
     }
     if (nic !== undefined) {
+      const cleanNic = String(nic || '').trim();
       fields.push('nic = ?');
-      params.push(nic ? String(nic).trim() : null);
+      params.push(cleanNic ? cleanNic : null);
     }
     if (password) {
       if (String(password).length < 6) {
