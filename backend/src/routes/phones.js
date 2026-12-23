@@ -1,10 +1,40 @@
 const express = require('express');
 const path = require('path');
 const nodemailer = require('nodemailer');
+const { S3Client, GetObjectCommand } = require('@aws-sdk/client-s3');
+const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 const pool = require('../config/db');
 const { requireAuth } = require('../middleware/auth');
 
 const router = express.Router();
+
+const s3Client = new S3Client({
+  region: process.env.AWS_REGION || 'us-east-1',
+  credentials:
+    process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY
+      ? {
+          accessKeyId: process.env.AWS_ACCESS_KEY_ID,
+          secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
+        }
+      : undefined,
+});
+
+const signImageUrl = async url => {
+  if (!url || typeof url !== 'string') return url;
+  const bucket = process.env.S3_BUCKET_NAME;
+  if (!bucket || !url.includes(`${bucket}.s3.`)) return url;
+  try {
+    const key = new URL(url).pathname.replace(/^\/+/, '');
+    if (!key) return url;
+    return await getSignedUrl(
+      s3Client,
+      new GetObjectCommand({ Bucket: bucket, Key: key }),
+      { expiresIn: 3600 },
+    );
+  } catch {
+    return url;
+  }
+};
 
 let cachedFallbackCatalog = null;
 const getFallbackCatalog = () => {
@@ -162,7 +192,13 @@ router.get('/', async (req, res) => {
       params,
     );
 
-    return res.json({ phones: rows.map(formatAd) });
+    const formatted = await Promise.all(
+      rows.map(async r => ({
+        ...formatAd(r),
+        image_url: await signImageUrl(r.image_url),
+      })),
+    );
+    return res.json({ phones: formatted });
   } catch (err) {
     console.error('List mobile_ads error:', err);
     return res.status(500).json({ error: 'Failed to load mobile ads' });
@@ -442,7 +478,13 @@ router.get('/admin/ads', async (req, res) => {
        ORDER BY m.created_at DESC`,
       params,
     );
-    return res.json({ ads: rows.map(formatAd) });
+    const formatted = await Promise.all(
+      rows.map(async r => ({
+        ...formatAd(r),
+        image_url: await signImageUrl(r.image_url),
+      })),
+    );
+    return res.json({ ads: formatted });
   } catch (err) {
     console.error('Admin list ads error:', err);
     return res.status(500).json({ error: 'Failed to load ads for admin' });
