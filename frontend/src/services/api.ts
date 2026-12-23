@@ -258,16 +258,24 @@ export const api = {
       token,
     );
 
-    const fileRes = await fetch(localUri);
-    const blob = await fileRes.blob();
-    const putRes = await fetch(uploadUrl, {
-      method: 'PUT',
-      headers: { 'Content-Type': contentType },
-      body: blob,
+    await new Promise<void>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('PUT', uploadUrl);
+      xhr.setRequestHeader('Content-Type', contentType);
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          resolve();
+        } else {
+          reject(new Error(`S3 upload failed (${xhr.status})`));
+        }
+      };
+      xhr.onerror = () => reject(new Error('S3 upload network error'));
+      xhr.send({
+        uri: localUri,
+        type: contentType,
+        name: fileName,
+      } as any);
     });
-    if (!putRes.ok) {
-      throw new Error(`S3 upload failed (${putRes.status})`);
-    }
     return publicUrl;
   },
 };
