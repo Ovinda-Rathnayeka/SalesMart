@@ -639,7 +639,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
         ],
       };
 
-      setProducts(prev => [newProduct, ...prev]);
       setUserAds(prev => [
         {
           id: newProduct.id,
@@ -650,8 +649,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
           price: newProduct.price,
           imeiMasked: newProduct.imeiMasked,
           image: newProduct.image,
-          status: 'active',
-          postedAt: 'Just now',
+          status: 'deactive',
+          postedAt: 'Pending Approval',
         },
         ...prev,
       ]);
