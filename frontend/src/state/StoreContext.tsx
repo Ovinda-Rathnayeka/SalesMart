@@ -678,8 +678,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
               authToken,
             );
             showToast('Saved to SalesMart Cloud DB + S3!');
-          } catch {
-            showToast('Listed locally (sign in / check S3)');
+          } catch (err: any) {
+            showToast(err?.message || 'Failed to save ad to server');
           }
         })();
       } else {
