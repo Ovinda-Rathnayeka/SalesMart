@@ -40,6 +40,7 @@ export interface Product {
   sellerName: string;
   sellerPhone?: string;
   sellerCity?: string;
+  createdAt?: string;
   sellerRating: number;
   price: number;
   originalPrice: number;

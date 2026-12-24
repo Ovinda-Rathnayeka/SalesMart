@@ -133,6 +133,7 @@ const mapBackendPhone = (row: any): Product => ({
   sellerName: row.seller_name || 'Verified Seller',
   sellerPhone: row.seller_phone || '',
   sellerCity: row.seller_city || '',
+  createdAt: row.created_at || undefined,
   sellerRating: 4.9,
   price: Number(row.price),
   originalPrice: Math.round(Number(row.price) * 1.12),
@@ -217,6 +218,21 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
         }
       })
       .catch(() => {});
+  }, []);
+
+  // Auto-refresh live feed every 15s so newly approved ads appear without manual refresh
+  useEffect(() => {
+    const interval = setInterval(() => {
+      api
+        .getPhones()
+        .then(res => {
+          if (res.phones) {
+            setProducts(res.phones.map(mapBackendPhone));
+          }
+        })
+        .catch(() => {});
+    }, 15000);
+    return () => clearInterval(interval);
   }, []);
 
   // Load & poll user's ads from backend so Live / Pending / Deactive counts stay in sync
@@ -805,6 +821,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
             : ad,
         ),
       );
+      if (nextStatus === 'deactive' || nextStatus === 'deleted') {
+        setProducts(prev => prev.filter(p => p.id !== `db-${adId}` && p.id !== adId));
+      }
       if (authToken && /^\d+$/.test(adId) && (nextStatus === 'active' || nextStatus === 'deactive' || nextStatus === 'deleted')) {
         api.updateAdStatus(adId, nextStatus, authToken, reason).catch(() => {});
       }
