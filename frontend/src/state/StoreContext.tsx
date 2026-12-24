@@ -172,14 +172,13 @@ const mapBackendPhone = (row: any): Product => ({
     ...(row.ram_gb ? [{ label: 'RAM', value: `${row.ram_gb}GB` }] : []),
     { label: 'Storage', value: `${row.storage_gb}GB` },
     ...(() => {
-      const m = String(row.description || '').match(/Connectivity:\s*([^\n]+)/i);
-      if (!m) return [];
-      const summary = m[1]
-        .split(',')
-        .map(s => s.trim())
-        .filter(Boolean)
-        .join(' • ');
-      return summary ? [{ label: 'Connectivity', value: summary }] : [];
+      const desc = String(row.description || '');
+      const net = desc.match(/\b(5G|4G)\b/i)?.[1]?.toUpperCase();
+      const sim = desc.match(
+        /(Dual\s*\(Physical\s*\+\s*eSIM\)|Physical\s*SIM|eSIM)/i,
+      )?.[1];
+      const val = [net, sim].filter(Boolean).join(' • ');
+      return val ? [{ label: 'Connectivity', value: val }] : [];
     })(),
   ],
 });
