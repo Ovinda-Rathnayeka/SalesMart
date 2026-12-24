@@ -21,6 +21,17 @@ interface AdminAd {
   created_at: string;
 }
 
+const parseImages = (raw?: string | null): string[] => {
+  if (!raw) return [];
+  if (raw.trim().startsWith('[')) {
+    try {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr)) return arr.filter(Boolean);
+    } catch {}
+  }
+  return [raw];
+};
+
 export function App() {
   const [ads, setAds] = useState<AdminAd[]>([]);
   const [filter, setFilter] = useState<'pending' | 'active' | 'rejected' | ''>('pending');
@@ -195,7 +206,7 @@ export function App() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 14, flex: 1, minWidth: 260 }}>
                   <img
                     src={
-                      ad.image_url ||
+                      parseImages(ad.image_url)[0] ||
                       'https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=300&q=80'
                     }
                     alt={ad.title}
@@ -354,18 +365,23 @@ export function App() {
                 ✕
               </button>
             </div>
-            {previewAd.image_url ? (
-              <img
-                src={previewAd.image_url}
-                alt={previewAd.title}
-                style={{
-                  width: '100%',
-                  maxHeight: '70vh',
-                  objectFit: 'contain',
-                  borderRadius: 10,
-                  background: '#F8FAFC',
-                }}
-              />
+            {parseImages(previewAd.image_url).length > 0 ? (
+              <div style={{ display: 'grid', gap: 10, maxHeight: '70vh', overflowY: 'auto' }}>
+                {parseImages(previewAd.image_url).map((url, idx) => (
+                  <img
+                    key={`${url}-${idx}`}
+                    src={url}
+                    alt={`${previewAd.title} ${idx + 1}`}
+                    style={{
+                      width: '100%',
+                      maxHeight: '60vh',
+                      objectFit: 'contain',
+                      borderRadius: 10,
+                      background: '#F8FAFC',
+                    }}
+                  />
+                ))}
+              </div>
             ) : (
               <p style={{ color: '#64748B', textAlign: 'center', padding: 24 }}>
                 No image uploaded for this ad.
