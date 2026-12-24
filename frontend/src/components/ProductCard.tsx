@@ -38,6 +38,9 @@ export const ProductCard: React.FC<ProductCardProps> = memo(
             style={styles.image}
             resizeMode="cover"
           />
+          <View pointerEvents="none" style={styles.watermarkOverlay}>
+            <Text style={styles.watermarkText}>SalesMart</Text>
+          </View>
         </View>
 
         <View style={styles.body}>
@@ -82,6 +85,21 @@ const styles = StyleSheet.create({
   image: {
     width: '100%',
     height: '100%',
+  },
+  watermarkOverlay: {
+    position: 'absolute',
+    bottom: 6,
+    right: 6,
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  watermarkText: {
+    color: 'rgba(255, 255, 255, 0.85)',
+    fontSize: 9,
+    fontWeight: '900',
+    letterSpacing: 0.5,
   },
   discountBadge: {
     position: 'absolute',

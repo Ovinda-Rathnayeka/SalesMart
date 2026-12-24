@@ -71,6 +71,9 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
             style={styles.heroImage}
             resizeMode="cover"
           />
+          <View pointerEvents="none" style={styles.watermarkCenter}>
+            <Text style={styles.watermarkCenterText}>SalesMart</Text>
+          </View>
           <View
             style={[
               styles.topNav,
@@ -317,6 +320,21 @@ const styles = StyleSheet.create({
   heroImage: {
     width: '100%',
     height: '100%',
+  },
+  watermarkCenter: {
+    position: 'absolute',
+    bottom: 14,
+    right: 14,
+    backgroundColor: 'rgba(15, 23, 42, 0.48)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  watermarkCenterText: {
+    color: 'rgba(255, 255, 255, 0.88)',
+    fontSize: 13,
+    fontWeight: '900',
+    letterSpacing: 0.8,
   },
   topNav: {
     position: 'absolute',
