@@ -20,9 +20,10 @@ import { SL_PROVINCES } from '../data/slLocations';
 import { api } from '../services/api';
 import { useStore } from '../state/StoreContext';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../theme/tokens';
-import { PhoneCondition } from '../types/store';
+import { PhoneCondition, UserAd } from '../types/store';
 
 interface SellPhoneScreenProps {
+  editAd?: UserAd;
   onClose: () => void;
   onSuccess: (wentToAuction: boolean) => void;
 }
@@ -50,11 +51,12 @@ const WARRANTY_OPTIONS = [
 const MAX_PHOTOS = 5;
 
 export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
+  editAd,
   onClose,
   onSuccess,
 }) => {
   const insets = useSafeAreaInsets();
-  const { addListing, showToast, currentUser } = useStore();
+  const { addListing, showToast, currentUser, authToken } = useStore();
 
   // 1. Brand, Model, IMEI
   const [brandId, setBrandId] = useState<number | null>(null);
@@ -148,14 +150,16 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
   }, [brandName, model]);
 
   // 2. Title, RAM, Storage, Color, Description
-  const [title, setTitle] = useState('');
-  const [ramGb, setRamGb] = useState('8');
-  const [storage, setStorage] = useState('256GB');
-  const [colorFinish, setColorFinish] = useState('');
-  const [description, setDescription] = useState('');
+  const [title, setTitle] = useState(editAd?.title || '');
+  const [ramGb, setRamGb] = useState(editAd?.ramGb ? String(editAd.ramGb) : '8');
+  const [storage, setStorage] = useState(editAd?.storage || '256GB');
+  const [colorFinish, setColorFinish] = useState(editAd?.colorFinish || '');
+  const [description, setDescription] = useState(editAd?.description || '');
 
   // 3. Price
-  const [price, setPrice] = useState('');
+  const [price, setPrice] = useState(
+    editAd?.price ? Number(editAd.price).toLocaleString('en-US') : '',
+  );
   const [negotiable, setNegotiable] = useState(true);
 
   // Contact Phone Numbers (select 1 or 2)
@@ -387,7 +391,9 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
           <Icon name="close" size={22} color={COLORS.textPrimary} />
         </TouchableOpacity>
         <View>
-          <Text style={styles.headerTitle}>Post Your Ad</Text>
+          <Text style={styles.headerTitle}>
+            {editAd ? 'Edit & Re-Publish Ad' : 'Post Your Ad'}
+          </Text>
           <Text style={styles.headerSub}>
             SalesMart • Post Your Phone
           </Text>
@@ -1057,7 +1063,9 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
             size={20}
             color={COLORS.textOnPrimary}
           />
-          <Text style={styles.submitText}>Publish Phone Ad</Text>
+          <Text style={styles.submitText}>
+            {editAd ? 'Re-Publish Ad' : 'Publish Phone Ad'}
+          </Text>
         </TouchableOpacity>
       </ScrollView>
 

@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   FlatList,
   Image,
+  Modal,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -11,29 +12,43 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '@expo/vector-icons/MaterialCommunityIcons';
 import { useStore } from '../state/StoreContext';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../theme/tokens';
-import { AdStatus } from '../types/store';
+import { AdStatus, UserAd } from '../types/store';
 
 interface MyAdsScreenProps {
   initialStatus?: AdStatus;
   onBack: () => void;
+  onEditAd?: (ad: UserAd) => void;
 }
 
 const STATUS_TABS: { id: AdStatus; label: string }[] = [
-  { id: 'active', label: 'My Ads' },
-  { id: 'deactive', label: 'Deactive Ads' },
-  { id: 'deleted', label: 'Deleted Ads' },
+  { id: 'active', label: 'Live Ads' },
+  { id: 'pending', label: 'Pending' },
+  { id: 'deactive', label: 'Deactive' },
+];
+
+const DEACTIVATE_REASONS = [
+  'Deactivate Temporarily',
+  'Sold in This App',
+  'Sold Elsewhere',
 ];
 
 export const MyAdsScreen: React.FC<MyAdsScreenProps> = ({
   initialStatus = 'active',
   onBack,
+  onEditAd,
 }) => {
   const insets = useSafeAreaInsets();
   const { userAds, updateAdStatus } = useStore();
   const [status, setStatus] = useState<AdStatus>(initialStatus);
+  const [deactivateTarget, setDeactivateTarget] = useState<UserAd | null>(null);
 
   const filteredAds = useMemo(
-    () => userAds.filter(ad => ad.status === status),
+    () =>
+      userAds.filter(ad =>
+        status === 'deactive'
+          ? ad.status === 'deactive' || ad.status === 'rejected'
+          : ad.status === status,
+      ),
     [userAds, status],
   );
 
@@ -53,10 +68,10 @@ export const MyAdsScreen: React.FC<MyAdsScreenProps> = ({
             <Text style={styles.subtitle}>
               {filteredAds.length}{' '}
               {status === 'active'
-                ? 'active ads'
-                : status === 'deactive'
-                ? 'deactive ads'
-                : 'deleted ads'}
+                ? 'live ads'
+                : status === 'pending'
+                ? 'pending approval'
+                : 'deactive ads'}
             </Text>
           </View>
         </View>
@@ -105,31 +120,33 @@ export const MyAdsScreen: React.FC<MyAdsScreenProps> = ({
                   {item.colorFinish} • IMEI {item.imeiMasked}
                 </Text>
                 <View style={styles.priceRow}>
-                  <Text style={styles.price}>${item.price}</Text>
+                  <Text style={styles.price}>
+                    Rs. {Number(item.price || 0).toLocaleString()}
+                  </Text>
                   <Text style={styles.posted}>{item.postedAt}</Text>
                 </View>
 
                 <View style={styles.actionsRow}>
-                  {item.status === 'active' && (
+                  {(item.status === 'active' || item.status === 'pending') && (
                     <>
                       <TouchableOpacity
-                        onPress={() => updateAdStatus(item.id, 'deactive')}
+                        onPress={() => onEditAd && onEditAd(item)}
+                        style={styles.activateBtn}>
+                        <Text style={styles.activateText}>Edit</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => setDeactivateTarget(item)}
                         style={styles.deactiveBtn}>
                         <Text style={styles.deactiveText}>Deactivate</Text>
                       </TouchableOpacity>
-                      <TouchableOpacity
-                        onPress={() => updateAdStatus(item.id, 'deleted')}
-                        style={styles.deleteBtn}>
-                        <Text style={styles.deleteText}>Delete</Text>
-                      </TouchableOpacity>
                     </>
                   )}
-                  {item.status === 'deactive' && (
+                  {(item.status === 'deactive' || item.status === 'rejected') && (
                     <>
                       <TouchableOpacity
-                        onPress={() => updateAdStatus(item.id, 'active')}
+                        onPress={() => onEditAd && onEditAd(item)}
                         style={styles.activateBtn}>
-                        <Text style={styles.activateText}>Activate</Text>
+                        <Text style={styles.activateText}>Publish</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
                         onPress={() => updateAdStatus(item.id, 'deleted')}
@@ -138,19 +155,75 @@ export const MyAdsScreen: React.FC<MyAdsScreenProps> = ({
                       </TouchableOpacity>
                     </>
                   )}
-                  {item.status === 'deleted' && (
-                    <TouchableOpacity
-                      onPress={() => updateAdStatus(item.id, 'active')}
-                      style={styles.activateBtn}>
-                      <Text style={styles.activateText}>Restore Ad</Text>
-                    </TouchableOpacity>
-                  )}
                 </View>
+                {item.expiresAt && (
+                  <Text style={{ fontSize: 10, color: COLORS.textMuted, marginTop: 4 }}>
+                    Auto-deactivates: {new Date(item.expiresAt).toLocaleString()}
+                  </Text>
+                )}
+                {item.deactiveReason && (
+                  <Text style={{ fontSize: 10, color: '#D97706', fontWeight: '700', marginTop: 2 }}>
+                    Reason: {item.deactiveReason}
+                  </Text>
+                )}
               </View>
             </View>
           )}
         />
       )}
+
+      <Modal
+        visible={deactivateTarget !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDeactivateTarget(null)}>
+        <TouchableOpacity
+          activeOpacity={1}
+          onPress={() => setDeactivateTarget(null)}
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(15, 23, 42, 0.5)',
+            justifyContent: 'center',
+            padding: SPACING.lg,
+          }}>
+          <View
+            style={{
+              backgroundColor: COLORS.surface,
+              borderRadius: RADIUS.lg,
+              padding: SPACING.lg,
+              gap: 8,
+            }}>
+            <Text style={{ fontSize: 16, fontWeight: '900', color: COLORS.textPrimary }}>
+              Deactivate Ad
+            </Text>
+            <Text style={{ fontSize: 12, color: COLORS.textSecondary, marginBottom: 4 }}>
+              Select a reason for {deactivateTarget?.title}:
+            </Text>
+            {DEACTIVATE_REASONS.map(reason => (
+              <TouchableOpacity
+                key={reason}
+                onPress={() => {
+                  if (deactivateTarget) {
+                    updateAdStatus(deactivateTarget.id, 'deactive', reason);
+                  }
+                  setDeactivateTarget(null);
+                }}
+                style={{
+                  paddingVertical: 12,
+                  paddingHorizontal: SPACING.md,
+                  borderRadius: RADIUS.md,
+                  backgroundColor: COLORS.background,
+                  borderWidth: 1,
+                  borderColor: COLORS.border,
+                }}>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: COLORS.textPrimary }}>
+                  {reason}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </View>
   );
 };

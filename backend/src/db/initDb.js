@@ -92,6 +92,23 @@ async function initDb() {
       );
     }
 
+    const [expCols] = await connection.query(
+      `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'mobile_ads' AND COLUMN_NAME IN ('expires_at', 'deactive_reason')`,
+      [dbName],
+    );
+    const existingExp = new Set(expCols.map(c => c.COLUMN_NAME));
+    if (!existingExp.has('deactive_reason')) {
+      await connection.query(
+        'ALTER TABLE mobile_ads ADD COLUMN deactive_reason VARCHAR(120) NULL AFTER reject_reason',
+      );
+    }
+    if (!existingExp.has('expires_at')) {
+      await connection.query(
+        'ALTER TABLE mobile_ads ADD COLUMN expires_at DATETIME NULL AFTER deactive_reason',
+      );
+    }
+
     const [[{ cnt }]] = await connection.query(
       'SELECT COUNT(*) AS cnt FROM phone_brands',
     );

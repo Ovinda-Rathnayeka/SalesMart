@@ -139,7 +139,7 @@ export interface ChatConversation {
   messages: ChatMessage[];
 }
 
-export type AdStatus = 'active' | 'deactive' | 'deleted';
+export type AdStatus = 'active' | 'pending' | 'deactive' | 'rejected' | 'deleted';
 
 export interface UserAd {
   id: string;
@@ -152,4 +152,11 @@ export interface UserAd {
   image: string;
   status: AdStatus;
   postedAt: string;
+  expiresAt?: string | null;
+  deactiveReason?: string | null;
+  brandName?: string;
+  model?: string;
+  ramGb?: number;
+  warranty?: string;
+  description?: string;
 }

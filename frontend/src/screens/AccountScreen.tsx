@@ -129,8 +129,10 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
   const counts = useMemo(
     () => ({
       active: userAds.filter(a => a.status === 'active').length,
-      deactive: userAds.filter(a => a.status === 'deactive').length,
-      deleted: userAds.filter(a => a.status === 'deleted').length,
+      pending: userAds.filter(a => a.status === 'pending').length,
+      deactive: userAds.filter(
+        a => a.status === 'deactive' || a.status === 'rejected',
+      ).length,
     }),
     [userAds],
   );
@@ -145,27 +147,27 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
   }[] = [
     {
       status: 'active',
-      label: 'My Ads',
+      label: 'Live Ads',
       count: counts.active,
       icon: 'tag-check-outline',
       color: COLORS.primary,
       bgColor: COLORS.primaryLight,
     },
     {
-      status: 'deactive',
-      label: 'Deactive Ads',
-      count: counts.deactive,
-      icon: 'pause-circle-outline',
+      status: 'pending',
+      label: 'Pending',
+      count: counts.pending,
+      icon: 'clock-outline',
       color: '#D97706',
       bgColor: '#FFFBEB',
     },
     {
-      status: 'deleted',
-      label: 'Deleted Ads',
-      count: counts.deleted,
-      icon: 'trash-can-outline',
-      color: COLORS.flashRed,
-      bgColor: '#FFF1F2',
+      status: 'deactive',
+      label: 'Deactive Ads',
+      count: counts.deactive,
+      icon: 'pause-circle-outline',
+      color: '#64748B',
+      bgColor: '#F1F5F9',
     },
   ];
 
@@ -228,6 +230,11 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
                 {currentUser ? `@${currentUser.username}` : 'SalesMart'}
               </Text>
             </View>
+            {currentUser && (
+              <Text style={{ fontSize: 11, color: '#CBD5E1', marginTop: 4 }}>
+                {currentUser.email} • {currentUser.phone}
+              </Text>
+            )}
           </View>
 
           {currentUser ? (
@@ -251,8 +258,9 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
         </View>
       </View>
 
-      {/* Profile Completion Card */}
-      <View style={styles.completionCard}>
+      {/* Profile Completion Card (hidden once 100% complete) */}
+      {(!currentUser || profileCompletion < 100) && (
+        <View style={styles.completionCard}>
         <View style={styles.completionHead}>
           <View style={{ flex: 1 }}>
             <Text style={styles.completionTitle}>Profile Completion</Text>
@@ -288,6 +296,7 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
           </Text>
         </TouchableOpacity>
       </View>
+      )}
 
       {/* 3 Ad Status Boxes */}
       <View style={styles.adsRow}>

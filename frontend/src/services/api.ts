@@ -187,16 +187,31 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
+  republishPhoneAd: (
+    adId: string | number,
+    payload: Record<string, any>,
+    token: string,
+  ) =>
+    apiRequest<{ ad_id: number; ad_status: string }>(
+      `/api/phones/${adId}`,
+      {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      },
+      token,
+    ),
+
   updateAdStatus: (
     adId: string | number,
     ad_status: 'active' | 'deactive' | 'deleted',
     token: string,
+    deactive_reason?: string,
   ) =>
     apiRequest(
       `/api/phones/${adId}/status`,
       {
         method: 'PATCH',
-        body: JSON.stringify({ ad_status }),
+        body: JSON.stringify({ ad_status, deactive_reason }),
       },
       token,
     ),

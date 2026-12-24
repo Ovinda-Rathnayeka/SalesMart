@@ -38,26 +38,6 @@ export const ProductCard: React.FC<ProductCardProps> = memo(
             style={styles.image}
             resizeMode="cover"
           />
-          {discountPct > 0 && (
-            <View style={styles.discountBadge}>
-              <Text style={styles.discountText}>-{discountPct}%</Text>
-            </View>
-          )}
-          <View
-            style={[
-              styles.conditionBadge,
-              {
-                backgroundColor: isBrandNew
-                  ? 'rgba(5, 150, 105, 0.92)'
-                  : 'rgba(15, 23, 42, 0.88)',
-              },
-            ]}>
-            <Text style={styles.conditionText}>
-              {isBrandNew
-                ? 'BRAND NEW'
-                : `USED • ${product.batteryHealth}% BH`}
-            </Text>
-          </View>
         </View>
 
         <View style={styles.body}>

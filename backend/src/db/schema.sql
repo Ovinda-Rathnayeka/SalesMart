@@ -80,6 +80,8 @@ CREATE TABLE IF NOT EXISTS mobile_ads (
   image_url VARCHAR(500) NULL,
   ad_status ENUM('pending', 'active', 'deactive', 'rejected', 'deleted') NOT NULL DEFAULT 'pending',
   reject_reason VARCHAR(500) NULL,
+  deactive_reason VARCHAR(120) NULL,
+  expires_at DATETIME NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_mobile_ads_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,

@@ -106,23 +106,6 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
               </View>
             )}
           </View>
-
-          <View style={styles.trustRow}>
-            {Boolean(product.ramGb) && (
-              <View style={styles.trustChip}>
-                <Icon name="memory" size={15} color={COLORS.primary} />
-                <Text style={styles.trustText}>{product.ramGb}GB RAM</Text>
-              </View>
-            )}
-            <View style={styles.trustChip}>
-              <Icon name="harddisk" size={15} color={COLORS.primary} />
-              <Text style={styles.trustText}>{product.storage}</Text>
-            </View>
-            <View style={styles.trustChip}>
-              <Icon name="shield-check" size={15} color={COLORS.info} />
-              <Text style={styles.trustText}>{product.warranty}</Text>
-            </View>
-          </View>
         </View>
 
         {/* Call & Message Seller (Above Select Configuration) */}
@@ -135,7 +118,7 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
                 return;
               }
               showToast(`Calling ${product.sellerName}...`);
-              Linking.openURL(`tel:${product.sellerPhone}`).catch(() => {});
+              Linking.openURL(`tel:${product.sellerPhone}`).catch(() => { });
             }}
             style={styles.callBtn}>
             <Icon name="phone" size={19} color={COLORS.textOnPrimary} />
@@ -161,39 +144,17 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
           </TouchableOpacity>
         </View>
 
-        {/* Variant Selector */}
-        <View style={styles.card}>
-          <Text style={styles.sectionLabel}>Select Configuration</Text>
-          <View style={styles.variantWrap}>
-            {product.variants.map(variant => {
-              const active = variant === selectedVariant;
-              return (
-                <TouchableOpacity
-                  key={variant}
-                  onPress={() => setSelectedVariant(variant)}
-                  style={[
-                    styles.variantPill,
-                    active && styles.variantPillActive,
-                  ]}>
-                  <Text
-                    style={[
-                      styles.variantText,
-                      active && styles.variantTextActive,
-                    ]}>
-                    {variant}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </View>
-
         {/* Key Specs */}
         <View style={styles.card}>
           <Text style={styles.sectionLabel}>Key Specifications</Text>
-          <View style={styles.specsGrid}>
-            {product.specs.map(spec => (
-              <View key={spec.label} style={styles.specBox}>
+          <View style={styles.specsList}>
+            {product.specs.map((spec, idx) => (
+              <View
+                key={spec.label}
+                style={[
+                  styles.specRow,
+                  idx === product.specs.length - 1 && { borderBottomWidth: 0 },
+                ]}>
                 <Text style={styles.specLabel}>{spec.label}</Text>
                 <Text style={styles.specValue}>{spec.value}</Text>
               </View>
@@ -203,7 +164,7 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
 
         {/* Device Condition & Replaced Parts Report */}
         <View style={styles.card}>
-          <Text style={styles.sectionLabel}>Device Check Report</Text>
+          <Text style={styles.sectionLabel}>Details</Text>
           <View style={styles.reportWrap}>
             {[
               { label: 'Front Camera', bad: product.frontCamReplaced },
@@ -214,6 +175,30 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
               {
                 label: 'Face ID',
                 bad: product.faceIdWorking === false,
+                badLabel: 'Not Working',
+                okLabel: 'Working',
+              },
+              {
+                label: 'Motherboard',
+                bad: /Motherboard:\s*(replaced|not_working)/i.test(
+                  product.description || '',
+                ),
+                badLabel: /Motherboard:\s*not_working/i.test(
+                  product.description || '',
+                )
+                  ? 'Not Working'
+                  : 'Replaced',
+                okLabel: 'Working',
+              },
+              {
+                label: 'Wi-Fi',
+                bad: /Wi-Fi\s+Not Working/i.test(product.description || ''),
+                badLabel: 'Not Working',
+                okLabel: 'Working',
+              },
+              {
+                label: 'Bluetooth',
+                bad: /Bluetooth\s+Not Working/i.test(product.description || ''),
                 badLabel: 'Not Working',
                 okLabel: 'Working',
               },
@@ -365,8 +350,9 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: COLORS.surface,
-    marginTop: SPACING.sm,
-    padding: SPACING.lg,
+    marginTop: SPACING.xs,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.md,
   },
   brandRow: {
     flexDirection: 'row',
@@ -492,16 +478,16 @@ const styles = StyleSheet.create({
   variantTextActive: {
     color: COLORS.primary,
   },
-  specsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: SPACING.sm,
+  specsList: {
+    marginTop: SPACING.xs,
   },
-  specBox: {
-    width: '48.5%',
-    backgroundColor: COLORS.background,
-    padding: SPACING.md,
-    borderRadius: RADIUS.md,
+  specRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.borderLight,
   },
   specLabel: {
     fontSize: 11,

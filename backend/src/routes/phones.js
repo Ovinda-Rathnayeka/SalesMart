@@ -116,9 +116,15 @@ const formatAd = row => ({
   imei: undefined,
 });
 
-// GET /api/phones (Public C2C mobile_ads feed with filters)
+// GET /api/phones (Public mobile_ads feed with filters)
 router.get('/', async (req, res) => {
   try {
+    await pool.execute(
+      `UPDATE mobile_ads
+       SET ad_status = 'deactive',
+           deactive_reason = COALESCE(deactive_reason, 'Expired (30 days)')
+       WHERE ad_status = 'active' AND expires_at IS NOT NULL AND expires_at < NOW()`,
+    );
     const {
       condition,
       brandId,
@@ -205,9 +211,16 @@ router.get('/', async (req, res) => {
   }
 });
 
-// GET /api/phones/my-ads (Seller's active, deactive, deleted ads)
+// GET /api/phones/my-ads (Seller's active, pending, deactive, rejected, deleted ads)
 router.get('/my-ads', requireAuth, async (req, res) => {
   try {
+    await pool.execute(
+      `UPDATE mobile_ads
+       SET ad_status = 'deactive',
+           deactive_reason = COALESCE(deactive_reason, 'Expired (30 days)')
+       WHERE user_id = ? AND ad_status = 'active' AND expires_at IS NOT NULL AND expires_at < NOW()`,
+      [req.user.user_id],
+    );
     const [rows] = await pool.execute(
       `SELECT m.*,
               COALESCE(pb.name, m.brand_name) AS brand_name,
@@ -518,8 +531,13 @@ router.patch('/admin/ads/:id/review', async (req, res) => {
     const nextStatus = action === 'approve' ? 'active' : 'rejected';
 
     await pool.execute(
-      'UPDATE mobile_ads SET ad_status = ?, reject_reason = ? WHERE ad_id = ?',
-      [nextStatus, action === 'reject' ? cleanReason : null, adId],
+      `UPDATE mobile_ads
+       SET ad_status = ?,
+           reject_reason = ?,
+           deactive_reason = NULL,
+           expires_at = CASE WHEN ? = 'active' THEN DATE_ADD(NOW(), INTERVAL 30 DAY) ELSE expires_at END
+       WHERE ad_id = ?`,
+      [nextStatus, action === 'reject' ? cleanReason : null, nextStatus, adId],
     );
 
     const subject =
@@ -774,8 +792,8 @@ router.post('/', requireAuth, async (req, res) => {
         (user_id, brand_id, model_id, brand_name, model, title, description, price, negotiate, condition_type,
          storage_gb, ram_gb, color, battery_health, warranty, imei,
          front_cam_replaced, back_cam_replaced, back_glass_replaced,
-         display_replaced, battery_replaced, face_id_working, image_url, ad_status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
+         display_replaced, battery_replaced, face_id_working, image_url, ad_status, expires_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', DATE_ADD(NOW(), INTERVAL 30 DAY))`,
       [
         req.user.user_id,
         resolvedBrandId,
@@ -821,10 +839,95 @@ router.post('/', requireAuth, async (req, res) => {
   }
 });
 
-// PATCH /api/phones/:id/status (active / deactive / deleted)
+// PUT /api/phones/:id (Edit & Re-Publish ad -> goes back to pending admin approval)
+router.put('/:id', requireAuth, async (req, res) => {
+  try {
+    const adId = Number(req.params.id);
+    const {
+      title,
+      description = '',
+      price,
+      negotiate = false,
+      condition_type,
+      storage_gb,
+      ram_gb = null,
+      color,
+      battery_health = 100,
+      warranty = null,
+      front_cam_replaced = false,
+      back_cam_replaced = false,
+      back_glass_replaced = false,
+      display_replaced = false,
+      battery_replaced = false,
+      face_id_working = true,
+      image_url,
+    } = req.body;
+
+    if (!price || !condition_type || !storage_gb || !color) {
+      return res.status(400).json({ error: 'Missing required phone details' });
+    }
+
+    const bh = condition_type === 'brand_new' ? 100 : Number(battery_health);
+    const [result] = await pool.execute(
+      `UPDATE mobile_ads
+       SET title = COALESCE(NULLIF(?, ''), title),
+           description = ?,
+           price = ?,
+           negotiate = ?,
+           condition_type = ?,
+           storage_gb = ?,
+           ram_gb = ?,
+           color = ?,
+           battery_health = ?,
+           warranty = ?,
+           front_cam_replaced = ?,
+           back_cam_replaced = ?,
+           back_glass_replaced = ?,
+           display_replaced = ?,
+           battery_replaced = ?,
+           face_id_working = ?,
+           image_url = COALESCE(?, image_url),
+           ad_status = 'pending',
+           reject_reason = NULL,
+           deactive_reason = NULL,
+           expires_at = DATE_ADD(NOW(), INTERVAL 30 DAY)
+       WHERE ad_id = ? AND user_id = ?`,
+      [
+        title ? title.trim() : '',
+        description,
+        Number(price),
+        negotiate ? 1 : 0,
+        condition_type,
+        Number(storage_gb),
+        ram_gb ? Number(ram_gb) : null,
+        color,
+        bh,
+        warranty,
+        front_cam_replaced ? 1 : 0,
+        back_cam_replaced ? 1 : 0,
+        back_glass_replaced ? 1 : 0,
+        display_replaced ? 1 : 0,
+        battery_replaced ? 1 : 0,
+        face_id_working ? 1 : 0,
+        image_url || null,
+        adId,
+        req.user.user_id,
+      ],
+    );
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Ad not found' });
+    }
+    return res.json({ ad_id: adId, ad_status: 'pending' });
+  } catch (err) {
+    console.error('Re-publish mobile_ad error:', err);
+    return res.status(500).json({ error: 'Failed to re-publish ad' });
+  }
+});
+
+// PATCH /api/phones/:id/status (active / deactive / deleted with optional deactive_reason)
 router.patch('/:id/status', requireAuth, async (req, res) => {
   try {
-    const { ad_status } = req.body;
+    const { ad_status, deactive_reason = null } = req.body;
     if (!['active', 'deactive', 'deleted'].includes(ad_status)) {
       return res
         .status(400)
@@ -832,13 +935,18 @@ router.patch('/:id/status', requireAuth, async (req, res) => {
     }
 
     const [result] = await pool.execute(
-      'UPDATE mobile_ads SET ad_status = ? WHERE ad_id = ? AND user_id = ?',
-      [ad_status, req.params.id, req.user.user_id],
+      'UPDATE mobile_ads SET ad_status = ?, deactive_reason = ? WHERE ad_id = ? AND user_id = ?',
+      [
+        ad_status,
+        ad_status === 'deactive' ? deactive_reason : null,
+        req.params.id,
+        req.user.user_id,
+      ],
     );
     if (result.affectedRows === 0) {
       return res.status(404).json({ error: 'Ad not found' });
     }
-    return res.json({ ad_id: Number(req.params.id), ad_status });
+    return res.json({ ad_id: Number(req.params.id), ad_status, deactive_reason });
   } catch (err) {
     console.error('Update ad status error:', err);
     return res.status(500).json({ error: 'Failed to update ad status' });

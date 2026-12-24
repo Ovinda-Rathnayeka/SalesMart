@@ -22,13 +22,13 @@ import { SellPhoneScreen } from './src/screens/SellPhoneScreen';
 import { WishlistScreen } from './src/screens/WishlistScreen';
 import { StoreProvider, useStore } from './src/state/StoreContext';
 import { COLORS } from './src/theme/tokens';
-import { AdStatus, Product } from './src/types/store';
+import { AdStatus, Product, UserAd } from './src/types/store';
 
 type RootStackParamList = {
   MainTabs: undefined;
   ProductDetail: { product: Product };
   Search: undefined;
-  SellPhone: undefined;
+  SellPhone: { editAd?: UserAd } | undefined;
   Messages: undefined;
   Auth: { initialMode?: 'login' | 'register' } | undefined;
   Account: { openAuth?: boolean } | undefined;
@@ -195,14 +195,16 @@ export default function App() {
                 <MyAdsScreen
                   initialStatus={route.params.status}
                   onBack={() => navigation.goBack()}
+                  onEditAd={ad => navigation.navigate('SellPhone', { editAd: ad })}
                 />
               )}
             </Stack.Screen>
             <Stack.Screen
               name="SellPhone"
               options={{ animation: 'slide_from_bottom' }}>
-              {({ navigation }) => (
+              {({ navigation, route }) => (
                 <SellPhoneScreen
+                  editAd={route.params?.editAd}
                   onClose={() => navigation.goBack()}
                   onSuccess={() => navigation.goBack()}
                 />

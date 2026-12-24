@@ -109,7 +109,11 @@ interface StoreContextValue {
   addBuyerRequest: (input: NewRequestInput) => void;
   openOrCreateChat: (peerName: string, contextTitle: string) => string;
   sendChatMessage: (conversationId: string, text: string) => void;
-  updateAdStatus: (adId: string, nextStatus: AdStatus) => void;
+  updateAdStatus: (
+    adId: string,
+    nextStatus: AdStatus,
+    reason?: string,
+  ) => void;
   showToast: (message: string) => void;
 }
 
@@ -162,8 +166,18 @@ const mapBackendPhone = (row: any): Product => ({
           : 'Second-Hand (Used)',
     },
     { label: 'Battery Health', value: `${row.battery_health ?? 100}%` },
+    ...(row.ram_gb ? [{ label: 'RAM', value: `${row.ram_gb}GB` }] : []),
     { label: 'Storage', value: `${row.storage_gb}GB` },
-    { label: 'IMEI Status', value: 'Verified Clean' },
+    ...(() => {
+      const m = String(row.description || '').match(/Connectivity:\s*([^\n]+)/i);
+      if (!m) return [];
+      const summary = m[1]
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean)
+        .join(' • ');
+      return summary ? [{ label: 'Connectivity', value: summary }] : [];
+    })(),
   ],
 });
 
@@ -175,89 +189,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
   const [products, setProducts] = useState<Product[]>([]);
   const [liveAuctions, setLiveAuctions] = useState<LiveAuctionItem[]>([]);
   const [buyerRequests, setBuyerRequests] = useState<BuyerRequest[]>([]);
-  const [conversations, setConversations] = useState<ChatConversation[]>([
-    {
-      id: 'chat-seed-1',
-      peerName: 'Kasun_Tech',
-      contextTitle: 'iPhone 16 Pro Max 256GB',
-      messages: [
-        {
-          id: 'm-seed-1',
-          sender: 'peer',
-          text: 'Yes, Desert Titanium 256GB sealed pack is available. TRCSL approved!',
-          timestamp: '10:15 AM',
-        },
-      ],
-    },
-    {
-      id: 'chat-seed-2',
-      peerName: 'Pasindu_W',
-      contextTitle: 'iPhone 12 Pro Original Back Camera Module',
-      messages: [
-        {
-          id: 'm-seed-2',
-          sender: 'peer',
-          text: 'Hi! Do you have an original pulled 12 Pro back camera?',
-          timestamp: 'Yesterday',
-        },
-      ],
-    },
-  ]);
+  const [conversations, setConversations] = useState<ChatConversation[]>([]);
 
-  const [userAds, setUserAds] = useState<UserAd[]>([
-    {
-      id: 'ad-1',
-      title: 'iPhone 15 Pro 256GB (Used)',
-      condition: 'second_hand',
-      storage: '256GB',
-      colorFinish: 'Natural Titanium',
-      price: 830,
-      imeiMasked: '354102••••7719',
-      image:
-        'https://images.unsplash.com/photo-1695048133142-1a20484d2569?auto=format&fit=crop&w=600&q=80',
-      status: 'active',
-      postedAt: '2d ago',
-    },
-    {
-      id: 'ad-2',
-      title: 'iPhone 16 Pro Max 256GB (Brand New)',
-      condition: 'brand_new',
-      storage: '256GB',
-      colorFinish: 'Desert Titanium',
-      price: 1149,
-      imeiMasked: '358910••••4821',
-      image:
-        'https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=600&q=80',
-      status: 'active',
-      postedAt: '5h ago',
-    },
-    {
-      id: 'ad-3',
-      title: 'iPhone 13 128GB (Used)',
-      condition: 'second_hand',
-      storage: '128GB',
-      colorFinish: 'Midnight',
-      price: 410,
-      imeiMasked: '352241••••5509',
-      image:
-        'https://images.unsplash.com/photo-1591337676887-a217a6970a8a?auto=format&fit=crop&w=600&q=80',
-      status: 'deactive',
-      postedAt: '1w ago',
-    },
-    {
-      id: 'ad-4',
-      title: 'iPhone 12 Pro 128GB (Used)',
-      condition: 'second_hand',
-      storage: '128GB',
-      colorFinish: 'Pacific Blue',
-      price: 365,
-      imeiMasked: '350882••••4190',
-      image:
-        'https://images.unsplash.com/photo-1603891128711-11b4b03bb138?auto=format&fit=crop&w=600&q=80',
-      status: 'deleted',
-      postedAt: '2w ago',
-    },
-  ]);
+  const [userAds, setUserAds] = useState<UserAd[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [wishlist, setWishlist] = useState<string[]>(['p1', 'p2']);
   const [selectedCategory, setSelectedCategory] = useState<CategoryId>('all');
@@ -285,28 +219,61 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
       .catch(() => {});
   }, []);
 
-  // Poll user's ads to notify in-app when an ad is approved or rejected
+  // Load & poll user's ads from backend so Live / Pending / Deactive counts stay in sync
   useEffect(() => {
-    if (!authToken || !currentUser) return;
+    if (!authToken || !currentUser) {
+      setUserAds([]);
+      return;
+    }
     const seenApproved = new Set<string>();
-    const checkAds = async () => {
+    let firstLoad = true;
+    const syncMyAds = async () => {
       try {
         const res = await api.getMyAds(authToken);
+        const mapped: UserAd[] = (res.ads || []).map((row: any) => ({
+          id: String(row.ad_id),
+          title: row.title,
+          condition: row.condition_type === 'brand_new' ? 'brand_new' : 'second_hand',
+          storage: `${row.storage_gb}GB`,
+          colorFinish: row.color || 'Standard',
+          price: Number(row.price || 0),
+          imeiMasked: row.imei_masked || '••••',
+          image:
+            row.image_url ||
+            'https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=600&q=80',
+          status: row.ad_status,
+          postedAt: row.created_at
+            ? new Date(row.created_at).toLocaleDateString()
+            : 'Recently',
+          expiresAt: row.expires_at || null,
+          deactiveReason: row.deactive_reason || null,
+          brandName: row.brand_name,
+          model: row.model,
+          ramGb: row.ram_gb ? Number(row.ram_gb) : undefined,
+          warranty: row.warranty || undefined,
+          description: row.description || undefined,
+        }));
+        setUserAds(mapped);
+
         for (const ad of res.ads || []) {
           const key = String(ad.ad_id);
-          if (ad.ad_status === 'active' && !seenApproved.has(key)) {
+          if (ad.ad_status === 'active') {
+            if (!firstLoad && !seenApproved.has(key)) {
+              showToast(`Ad approved & live: ${ad.title}`);
+              api.getPhones().then(p => {
+                if (p.phones) setProducts(p.phones.map(mapBackendPhone));
+              }).catch(() => {});
+            }
             seenApproved.add(key);
-            showToast(`Ad approved & live: ${ad.title}`);
-            api.getPhones().then(p => {
-              if (p.phones) setProducts(p.phones.map(mapBackendPhone));
-            }).catch(() => {});
           }
         }
+        firstLoad = false;
       } catch {
         // ignore network errors
       }
     };
-    const interval = setInterval(checkAds, 20000);
+    syncMyAds();
+    const interval = setInterval(syncMyAds, 20000);
     return () => clearInterval(interval);
   }, [authToken, currentUser, showToast]);
 
@@ -635,7 +602,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
             }%`,
           },
           { label: 'Storage', value: input.storage },
-          { label: 'IMEI Status', value: 'Verified Clean' },
+          ...(input.ramGb ? [{ label: 'RAM', value: `${input.ramGb}GB` }] : []),
         ],
       };
 
@@ -830,18 +797,22 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   const updateAdStatus = useCallback(
-    (adId: string, nextStatus: AdStatus) => {
+    (adId: string, nextStatus: AdStatus, reason?: string) => {
       setUserAds(prev =>
-        prev.map(ad => (ad.id === adId ? { ...ad, status: nextStatus } : ad)),
+        prev.map(ad =>
+          ad.id === adId
+            ? { ...ad, status: nextStatus, deactiveReason: reason || ad.deactiveReason }
+            : ad,
+        ),
       );
-      if (authToken && /^\d+$/.test(adId)) {
-        api.updateAdStatus(adId, nextStatus, authToken).catch(() => {});
+      if (authToken && /^\d+$/.test(adId) && (nextStatus === 'active' || nextStatus === 'deactive' || nextStatus === 'deleted')) {
+        api.updateAdStatus(adId, nextStatus, authToken, reason).catch(() => {});
       }
       showToast(
         nextStatus === 'active'
           ? 'Ad activated!'
           : nextStatus === 'deactive'
-          ? 'Ad moved to Deactive Ads'
+          ? reason || 'Ad moved to Deactive Ads'
           : 'Ad moved to Deleted Ads',
       );
     },
