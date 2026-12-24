@@ -39,13 +39,6 @@ const CONDITION_FILTERS: { id: ConditionFilter; label: string }[] = [
   { id: 'second_hand', label: 'Second-Hand' },
 ];
 
-const PRICE_FILTERS: { id: PriceFilter; label: string }[] = [
-  { id: 'all', label: 'Any Price' },
-  { id: 'under_500', label: 'Under $500' },
-  { id: '500_850', label: '$500 – $850' },
-  { id: 'over_850', label: '$850+' },
-];
-
 export const CategoriesScreen: React.FC<CategoriesScreenProps> = ({
   onOpenProduct,
   onBack,
