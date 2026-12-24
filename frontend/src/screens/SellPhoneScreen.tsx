@@ -60,19 +60,19 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
 
   // 1. Brand, Model, IMEI
   const [brandId, setBrandId] = useState<number | null>(null);
-  const [brandName, setBrandName] = useState('');
+  const [brandName, setBrandName] = useState(editAd?.brandName || '');
   const [brandFocused, setBrandFocused] = useState(false);
   const [brandLookupError, setBrandLookupError] = useState(false);
   const [brandSuggestions, setBrandSuggestions] = useState<
     { brand_id: number | null; name: string }[]
   >([]);
   const [modelId, setModelId] = useState<number | null>(null);
-  const [model, setModel] = useState('');
+  const [model, setModel] = useState(editAd?.model || '');
   const [modelFocused, setModelFocused] = useState(false);
   const [modelSuggestions, setModelSuggestions] = useState<
     { model_id: number | null; name: string }[]
   >([]);
-  const [imei, setImei] = useState('');
+  const [imei, setImei] = useState(editAd?.imeiMasked || '');
 
   useEffect(() => {
     let active = true;
@@ -330,7 +330,7 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
       showToast('Please enter or select a phone model');
       return;
     }
-    if (!isImeiValid) {
+    if (!editAd && !isImeiValid) {
       showToast('Please enter a valid 15-digit IMEI number');
       return;
     }
