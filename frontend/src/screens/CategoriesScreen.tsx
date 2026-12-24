@@ -19,7 +19,6 @@ import { Product } from '../types/store';
 
 type SortOption = 'latest' | 'popular' | 'price_asc' | 'price_desc' | 'rating';
 type ConditionFilter = 'all' | 'brand_new' | 'second_hand';
-type PriceFilter = 'all' | 'under_500' | '500_850' | 'over_850';
 
 interface CategoriesScreenProps {
   onOpenProduct: (product: Product) => void;
@@ -59,7 +58,8 @@ export const CategoriesScreen: React.FC<CategoriesScreenProps> = ({
   const [selectedModel, setSelectedModel] = useState<string>('');
   const [cityQuery, setCityQuery] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [priceRange, setPriceRange] = useState<PriceFilter>('all');
+  const [minPrice, setMinPrice] = useState<string>('');
+  const [maxPrice, setMaxPrice] = useState<string>('');
   const [sortBy, setSortBy] = useState<SortOption>('latest');
 
   const [brandModalOpen, setBrandModalOpen] = useState(false);
@@ -106,7 +106,8 @@ export const CategoriesScreen: React.FC<CategoriesScreenProps> = ({
     Boolean(selectedModel) ||
     Boolean(cityQuery.trim()) ||
     Boolean(searchQuery.trim()) ||
-    priceRange !== 'all';
+    Boolean(minPrice.trim()) ||
+    Boolean(maxPrice.trim());
 
   const resetFilters = () => {
     setCondition('all');
@@ -114,13 +115,16 @@ export const CategoriesScreen: React.FC<CategoriesScreenProps> = ({
     setSelectedModel('');
     setCityQuery('');
     setSearchQuery('');
-    setPriceRange('all');
+    setMinPrice('');
+    setMaxPrice('');
     setSortBy('latest');
   };
 
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const cityQ = cityQuery.trim().toLowerCase();
+    const minP = Number(minPrice.replace(/\D/g, '')) || 0;
+    const maxP = Number(maxPrice.replace(/\D/g, '')) || 0;
 
     const base = products.filter(p => {
       if (condition !== 'all' && p.condition !== condition) {
@@ -153,13 +157,10 @@ export const CategoriesScreen: React.FC<CategoriesScreenProps> = ({
           return false;
         }
       }
-      if (priceRange === 'under_500' && p.price >= 500) {
+      if (minP > 0 && p.price < minP) {
         return false;
       }
-      if (priceRange === '500_850' && (p.price < 500 || p.price > 850)) {
-        return false;
-      }
-      if (priceRange === 'over_850' && p.price <= 850) {
+      if (maxP > 0 && p.price > maxP) {
         return false;
       }
       return true;
@@ -185,7 +186,7 @@ export const CategoriesScreen: React.FC<CategoriesScreenProps> = ({
           return b.id.localeCompare(a.id);
         });
     }
-  }, [products, condition, selectedBrand, selectedModel, cityQuery, searchQuery, priceRange, sortBy]);
+  }, [products, condition, selectedBrand, selectedModel, cityQuery, searchQuery, minPrice, maxPrice, sortBy]);
 
   return (
     <View style={styles.container}>
@@ -309,29 +310,31 @@ export const CategoriesScreen: React.FC<CategoriesScreenProps> = ({
           </TouchableOpacity>
         </View>
 
-        {/* Price Range */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterRow}>
-          {PRICE_FILTERS.map(f => {
-            const active = f.id === priceRange;
-            return (
-              <TouchableOpacity
-                key={f.id}
-                onPress={() => setPriceRange(f.id)}
-                style={[styles.filterChip, active && styles.filterChipActive]}>
-                <Text
-                  style={[
-                    styles.filterText,
-                    active && styles.filterTextActive,
-                  ]}>
-                  {f.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+        {/* Price Search (Min / Max Rs.) */}
+        <View style={styles.searchRow}>
+          <View style={[styles.searchInputWrap, { flex: 1 }]}>
+            <Text style={{ fontSize: 11, fontWeight: '800', color: COLORS.primary }}>Rs.</Text>
+            <TextInput
+              value={minPrice}
+              onChangeText={t => setMinPrice(t.replace(/\D/g, ''))}
+              keyboardType="numeric"
+              placeholder="Min Price"
+              placeholderTextColor={COLORS.textMuted}
+              style={styles.searchInput}
+            />
+          </View>
+          <View style={[styles.searchInputWrap, { flex: 1 }]}>
+            <Text style={{ fontSize: 11, fontWeight: '800', color: COLORS.primary }}>Rs.</Text>
+            <TextInput
+              value={maxPrice}
+              onChangeText={t => setMaxPrice(t.replace(/\D/g, ''))}
+              keyboardType="numeric"
+              placeholder="Max Price"
+              placeholderTextColor={COLORS.textMuted}
+              style={styles.searchInput}
+            />
+          </View>
+        </View>
 
         {/* Sort */}
         <ScrollView
