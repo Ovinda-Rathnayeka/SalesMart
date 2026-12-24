@@ -111,40 +111,44 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
           </View>
         </View>
 
-        {/* Call & Message Seller (Above Select Configuration) */}
+        {/* Call & Message Seller */}
         <View style={styles.contactCard}>
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => {
-              if (!product.sellerPhone) {
-                showToast('Seller phone number not available');
-                return;
-              }
-              showToast(`Calling ${product.sellerName}...`);
-              Linking.openURL(`tel:${product.sellerPhone}`).catch(() => { });
-            }}
-            style={styles.callBtn}>
-            <Icon name="phone" size={19} color={COLORS.textOnPrimary} />
-            <Text style={styles.callBtnText}>Call Seller</Text>
-          </TouchableOpacity>
+          {!/Contact:\s*message_only/i.test(product.description || '') && (
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => {
+                if (!product.sellerPhone) {
+                  showToast('Seller phone number not available');
+                  return;
+                }
+                showToast(`Calling ${product.sellerName}...`);
+                Linking.openURL(`tel:${product.sellerPhone}`).catch(() => { });
+              }}
+              style={styles.callBtn}>
+              <Icon name="phone" size={19} color={COLORS.textOnPrimary} />
+              <Text style={styles.callBtnText}>Call Seller</Text>
+            </TouchableOpacity>
+          )}
 
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => {
-              if (onOpenChat) {
-                onOpenChat(product.sellerName, product.title);
-              } else {
-                showToast(`Chat opened with ${product.sellerName}`);
-              }
-            }}
-            style={styles.msgBtn}>
-            <Icon
-              name="message-text-outline"
-              size={19}
-              color={COLORS.primary}
-            />
-            <Text style={styles.msgBtnText}>Message</Text>
-          </TouchableOpacity>
+          {!/Contact:\s*call_only/i.test(product.description || '') && (
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => {
+                if (onOpenChat) {
+                  onOpenChat(product.sellerName, product.title);
+                } else {
+                  showToast(`Chat opened with ${product.sellerName}`);
+                }
+              }}
+              style={styles.msgBtn}>
+              <Icon
+                name="message-text-outline"
+                size={19}
+                color={COLORS.primary}
+              />
+              <Text style={styles.msgBtnText}>Message</Text>
+            </TouchableOpacity>
+          )}
         </View>
 
         {/* Key Specs */}
