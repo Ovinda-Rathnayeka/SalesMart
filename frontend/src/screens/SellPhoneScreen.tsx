@@ -172,6 +172,7 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
   );
   const [extraPhone, setExtraPhone] = useState('');
   const [generatingDesc, setGeneratingDesc] = useState(false);
+  const [submittedModalOpen, setSubmittedModalOpen] = useState(false);
 
   const handleGenerateDescription = async () => {
     if (!brandName.trim() || !model.trim()) {
@@ -380,7 +381,7 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
       contactPhones: contactMode === 'message_only' ? [] : selectedPhones,
       isSundayAuction: false,
     });
-    onSuccess(false);
+    setSubmittedModalOpen(true);
   };
 
   return (
@@ -1104,6 +1105,47 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
           </Text>
         </TouchableOpacity>
       </ScrollView>
+
+      {/* Ad Submitted Success Modal */}
+      <Modal
+        visible={submittedModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          setSubmittedModalOpen(false);
+          onSuccess(false);
+        }}>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalSheet, { alignItems: 'center', paddingVertical: SPACING.xl }]}>
+            <Image
+              source={require('../../assets/icon.png')}
+              style={{ width: 68, height: 68, borderRadius: 16, marginBottom: SPACING.sm }}
+              resizeMode="cover"
+            />
+            <Text style={{ fontSize: 18, fontWeight: '900', color: COLORS.textPrimary, textAlign: 'center' }}>
+              Ad Submitted for Review!
+            </Text>
+            <Text
+              style={{
+                fontSize: 13,
+                color: COLORS.textSecondary,
+                textAlign: 'center',
+                marginTop: 8,
+                lineHeight: 19,
+              }}>
+              Your ad has been sent for admin approval and will be approved soon.
+            </Text>
+            <TouchableOpacity
+              onPress={() => {
+                setSubmittedModalOpen(false);
+                onSuccess(false);
+              }}
+              style={[styles.submitBtn, { width: '100%', marginTop: SPACING.lg }]}>
+              <Text style={styles.submitText}>Back to Home</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
       {/* Location Picker Modal */}
       <Modal
