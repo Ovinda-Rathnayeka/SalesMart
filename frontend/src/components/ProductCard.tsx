@@ -27,6 +27,17 @@ export const ProductCard: React.FC<ProductCardProps> = memo(
 
     const isBrandNew = product.condition === 'brand_new';
 
+    const isNew = Boolean(
+      product.createdAt &&
+        Date.now() - new Date(product.createdAt).getTime() < 24 * 60 * 60 * 1000,
+    );
+    const shortDate = product.createdAt
+      ? new Date(product.createdAt).toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+        })
+      : '';
+
     return (
       <TouchableOpacity
         activeOpacity={0.9}
@@ -38,6 +49,11 @@ export const ProductCard: React.FC<ProductCardProps> = memo(
             style={styles.image}
             resizeMode="cover"
           />
+          {isNew && (
+            <View style={styles.newBadge}>
+              <Text style={styles.newBadgeText}>NEW</Text>
+            </View>
+          )}
           <View pointerEvents="none" style={styles.watermarkOverlay}>
             <Text style={styles.watermarkText}>SalesMart</Text>
           </View>
@@ -54,9 +70,12 @@ export const ProductCard: React.FC<ProductCardProps> = memo(
 
           <View style={styles.deliveryBadge}>
             <Icon name="map-marker-outline" size={11} color={COLORS.primary} />
-            <Text numberOfLines={1} style={styles.deliveryText}>
+            <Text numberOfLines={1} style={[styles.deliveryText, { flex: 1 }]}>
               {product.sellerCity || 'Sri Lanka'}
             </Text>
+            {Boolean(shortDate) && (
+              <Text style={styles.dateText}>{shortDate}</Text>
+            )}
           </View>
         </View>
       </TouchableOpacity>
@@ -86,20 +105,43 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  watermarkOverlay: {
+  newBadge: {
     position: 'absolute',
-    bottom: 6,
-    right: 6,
-    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    top: 6,
+    left: 6,
+    backgroundColor: '#EF4444',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
   },
-  watermarkText: {
-    color: 'rgba(255, 255, 255, 0.85)',
+  newBadgeText: {
+    color: '#FFFFFF',
     fontSize: 9,
     fontWeight: '900',
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
+  },
+  dateText: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: COLORS.textMuted,
+  },
+  watermarkOverlay: {
+    position: 'absolute',
+    top: '42%',
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    transform: [{ rotate: '-18deg' }],
+  },
+  watermarkText: {
+    color: 'rgba(255, 255, 255, 0.55)',
+    fontSize: 13,
+    fontWeight: '900',
+    letterSpacing: 1,
+    textShadowColor: 'rgba(0, 0, 0, 0.45)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
   },
   discountBadge: {
     position: 'absolute',
