@@ -159,7 +159,13 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
                   idx === product.specs.length - 1 && { borderBottomWidth: 0 },
                 ]}>
                 <Text style={styles.specLabel}>{spec.label}</Text>
-                <Text style={styles.specValue}>{spec.value}</Text>
+                <Text
+                  style={[
+                    styles.specValue,
+                    { flex: 1, textAlign: 'right', fontSize: 11, marginLeft: 12 },
+                  ]}>
+                  {spec.value}
+                </Text>
               </View>
             ))}
           </View>
