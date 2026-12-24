@@ -69,7 +69,7 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
           <Image
             source={{ uri: product.image }}
             style={styles.heroImage}
-            resizeMode="cover"
+            resizeMode="contain"
           />
           <View pointerEvents="none" style={styles.watermarkCenter}>
             <Text style={styles.watermarkCenterText}>SalesMart</Text>
