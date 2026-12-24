@@ -644,10 +644,14 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
           try {
             let uploadedUrl: string | null = null;
             if (input.photos && input.photos.length > 0) {
-              uploadedUrl = await api.uploadImageToS3(
-                input.photos[0],
-                authToken,
+              const urls = await Promise.all(
+                input.photos.map(uri =>
+                  uri.startsWith('http')
+                    ? Promise.resolve(uri)
+                    : api.uploadImageToS3(uri, authToken),
+                ),
               );
+              uploadedUrl = urls[0] || null;
             }
             await api.createPhoneAd(
               {
