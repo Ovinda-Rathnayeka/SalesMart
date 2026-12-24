@@ -374,6 +374,7 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
         description.trim(),
         `Connectivity: ${networkSupport}, ${simType}, Wi-Fi ${wifiWorking ? 'Working' : 'Not Working'}, Bluetooth ${bluetoothWorking ? 'Working' : 'Not Working'}`,
         `Motherboard: ${motherboardStatus}`,
+        `Contact: ${contactMode}`,
       ]
         .filter(Boolean)
         .join('\n'),
