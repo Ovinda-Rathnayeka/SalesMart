@@ -38,29 +38,32 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
   );
 
   const relatedProducts = useMemo(() => {
-    const seriesMatch = product.title.match(/iPhone\s+\d+/i)?.[0]?.toLowerCase();
+    const baseBrand = (product.brand || '').toLowerCase();
+    const baseWords = product.title
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(w => w.length > 2);
+
     return products
       .filter(p => p.id !== product.id)
-      .sort((a, b) => {
-        const aSameSeries =
-          seriesMatch && a.title.toLowerCase().includes(seriesMatch) ? 0 : 1;
-        const bSameSeries =
-          seriesMatch && b.title.toLowerCase().includes(seriesMatch) ? 0 : 1;
-        if (aSameSeries !== bSameSeries) {
-          return aSameSeries - bSameSeries;
-        }
-        const aSameCond = a.condition === product.condition ? 0 : 1;
-        const bSameCond = b.condition === product.condition ? 0 : 1;
-        if (aSameCond !== bSameCond) {
-          return aSameCond - bSameCond;
-        }
-        return (
-          Math.abs(a.price - product.price) -
-          Math.abs(b.price - product.price)
-        );
+      .map(p => {
+        let score = 0;
+        const pBrand = (p.brand || '').toLowerCase();
+        const pTitle = p.title.toLowerCase();
+        if (baseBrand && pBrand === baseBrand) score += 50;
+        const wordMatches = baseWords.filter(w => pTitle.includes(w)).length;
+        score += wordMatches * 20;
+        const priceDiffRatio =
+          product.price > 0
+            ? Math.abs(p.price - product.price) / product.price
+            : 1;
+        if (priceDiffRatio <= 0.3) score += 25;
+        return { p, score, priceDiffRatio };
       })
-      .slice(0, 10);
-  }, [products, product.id, product.title, product.condition, product.price]);
+      .sort((a, b) => b.score - a.score || a.priceDiffRatio - b.priceDiffRatio)
+      .slice(0, 6)
+      .map(x => x.p);
+  }, [products, product.id, product.brand, product.title, product.price]);
 
   return (
     <View style={styles.container}>
