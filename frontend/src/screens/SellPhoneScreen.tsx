@@ -162,7 +162,8 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
   );
   const [negotiable, setNegotiable] = useState(true);
 
-  // Contact Phone Numbers (select 1 or 2)
+  // Contact Preference & Phone Numbers
+  const [contactMode, setContactMode] = useState<'both' | 'message_only'>('both');
   const [availablePhones, setAvailablePhones] = useState<string[]>(() =>
     currentUser?.phone ? [currentUser.phone] : [],
   );
@@ -376,7 +377,7 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
         .filter(Boolean)
         .join('\n'),
       photos,
-      contactPhones: selectedPhones,
+      contactPhones: contactMode === 'message_only' ? [] : selectedPhones,
       isSundayAuction: false,
     });
     onSuccess(false);
@@ -1009,51 +1010,84 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
           </View>
         )}
 
-        {/* Contact Phone Numbers (Select 1 or 2) */}
+        {/* Contact Preference & Phone Numbers */}
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>6. Contact Numbers (Select 1 or 2)</Text>
-          {availablePhones.length > 0 && (
-            <View style={styles.checkGrid}>
-              {availablePhones.map(num => {
-                const active = selectedPhones.includes(num);
-                return (
-                  <TouchableOpacity
-                    key={num}
-                    activeOpacity={0.85}
-                    onPress={() => togglePhoneSelection(num)}
-                    style={[styles.checkBox, active && styles.checkBoxActive]}>
-                    <Icon
-                      name={active ? 'checkbox-marked' : 'checkbox-blank-outline'}
-                      size={17}
-                      color={active ? COLORS.primary : COLORS.textMuted}
-                    />
-                    <Text
-                      style={[
-                        styles.checkText,
-                        active && { color: COLORS.primary },
-                      ]}>
-                      {num}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          )}
-          <View style={[styles.comboBox, { marginTop: SPACING.sm }]}>
-            <TextInput
-              value={extraPhone}
-              onChangeText={setExtraPhone}
-              keyboardType="phone-pad"
-              placeholder="Add another phone number..."
-              placeholderTextColor={COLORS.textMuted}
-              style={styles.comboInput}
-            />
+          <Text style={styles.sectionTitle}>Contact Preference</Text>
+          <View style={styles.chipsWrap}>
             <TouchableOpacity
-              onPress={handleAddExtraPhone}
-              style={styles.dropdownTrigger}>
-              <Text style={styles.dropdownTriggerText}>Add</Text>
+              onPress={() => setContactMode('both')}
+              style={[styles.chip, contactMode === 'both' && styles.chipActive]}>
+              <Text
+                style={[
+                  styles.chipText,
+                  contactMode === 'both' && styles.chipTextActive,
+                ]}>
+                Phone &amp; Message (Both)
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setContactMode('message_only')}
+              style={[
+                styles.chip,
+                contactMode === 'message_only' && styles.chipActive,
+              ]}>
+              <Text
+                style={[
+                  styles.chipText,
+                  contactMode === 'message_only' && styles.chipTextActive,
+                ]}>
+                In-App Message Only
+              </Text>
             </TouchableOpacity>
           </View>
+
+          {contactMode === 'both' && (
+            <View style={{ marginTop: SPACING.md }}>
+              <Text style={styles.label}>Select Phone Numbers (1 or 2)</Text>
+              {availablePhones.length > 0 && (
+                <View style={styles.checkGrid}>
+                  {availablePhones.map(num => {
+                    const active = selectedPhones.includes(num);
+                    return (
+                      <TouchableOpacity
+                        key={num}
+                        activeOpacity={0.85}
+                        onPress={() => togglePhoneSelection(num)}
+                        style={[styles.checkBox, active && styles.checkBoxActive]}>
+                        <Icon
+                          name={active ? 'checkbox-marked' : 'checkbox-blank-outline'}
+                          size={17}
+                          color={active ? COLORS.primary : COLORS.textMuted}
+                        />
+                        <Text
+                          style={[
+                            styles.checkText,
+                            active && { color: COLORS.primary },
+                          ]}>
+                          {num}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              )}
+              <View style={[styles.comboBox, { marginTop: SPACING.sm }]}>
+                <TextInput
+                  value={extraPhone}
+                  onChangeText={setExtraPhone}
+                  keyboardType="phone-pad"
+                  placeholder="Add another phone number..."
+                  placeholderTextColor={COLORS.textMuted}
+                  style={styles.comboInput}
+                />
+                <TouchableOpacity
+                  onPress={handleAddExtraPhone}
+                  style={styles.dropdownTrigger}>
+                  <Text style={styles.dropdownTriggerText}>Add</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
         </View>
 
         <TouchableOpacity

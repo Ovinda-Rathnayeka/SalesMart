@@ -231,9 +231,20 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
               </Text>
             </View>
             {currentUser && (
-              <Text style={{ fontSize: 11, color: '#CBD5E1', marginTop: 4 }}>
-                {currentUser.email} • {currentUser.phone}
-              </Text>
+              <View style={{ marginTop: 6, gap: 3 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  <Icon name="email-outline" size={12} color="#94A3B8" />
+                  <Text style={{ fontSize: 11, color: '#E2E8F0', fontWeight: '600' }}>
+                    {currentUser.email}
+                  </Text>
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  <Icon name="phone-outline" size={12} color="#94A3B8" />
+                  <Text style={{ fontSize: 11, color: '#E2E8F0', fontWeight: '600' }}>
+                    {currentUser.phone}
+                  </Text>
+                </View>
+              </View>
             )}
           </View>
 
