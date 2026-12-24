@@ -158,7 +158,7 @@ export const MyAdsScreen: React.FC<MyAdsScreenProps> = ({
                 </View>
                 {item.expiresAt && (
                   <Text style={{ fontSize: 10, color: COLORS.textMuted, marginTop: 4 }}>
-                    Auto-deactivates: {new Date(item.expiresAt).toLocaleString()}
+                    Auto-deactivates: {new Date(item.expiresAt).toLocaleDateString()}
                   </Text>
                 )}
                 {item.deactiveReason && (
