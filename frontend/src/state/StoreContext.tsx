@@ -292,9 +292,20 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
           colorFinish: row.color || 'Standard',
           price: Number(row.price || 0),
           imeiMasked: row.imei_masked || '••••',
-          image:
-            row.image_url ||
-            'https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=600&q=80',
+          ...(() => {
+            const raw = row.image_url;
+            const fallback =
+              'https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=600&q=80';
+            if (typeof raw === 'string' && raw.trim().startsWith('[')) {
+              try {
+                const arr = JSON.parse(raw);
+                if (Array.isArray(arr) && arr.length > 0) {
+                  return { image: arr[0], photos: arr };
+                }
+              } catch {}
+            }
+            return { image: raw || fallback, photos: raw ? [raw] : [fallback] };
+          })(),
           status: row.ad_status,
           postedAt: row.created_at
             ? new Date(row.created_at).toLocaleDateString()

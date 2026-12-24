@@ -289,7 +289,11 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
 
   // 6. Photos (Up to 5)
   const [photos, setPhotos] = useState<string[]>(
-    editAd?.image ? [editAd.image] : [],
+    editAd?.photos && editAd.photos.length > 0
+      ? editAd.photos
+      : editAd?.image
+      ? [editAd.image]
+      : [],
   );
 
   const cleanImei = imei.replace(/\D/g, '');

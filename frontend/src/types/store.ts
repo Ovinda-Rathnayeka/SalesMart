@@ -153,6 +153,7 @@ export interface UserAd {
   image: string;
   status: AdStatus;
   postedAt: string;
+  photos?: string[];
   expiresAt?: string | null;
   deactiveReason?: string | null;
   brandName?: string;
