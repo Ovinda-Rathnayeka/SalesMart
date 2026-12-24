@@ -286,7 +286,9 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
   const [warrantyDropdownOpen, setWarrantyDropdownOpen] = useState(false);
 
   // 6. Photos (Up to 5)
-  const [photos, setPhotos] = useState<string[]>([]);
+  const [photos, setPhotos] = useState<string[]>(
+    editAd?.image ? [editAd.image] : [],
+  );
 
   const cleanImei = imei.replace(/\D/g, '');
   const isImeiValid = cleanImei.length === 15;
