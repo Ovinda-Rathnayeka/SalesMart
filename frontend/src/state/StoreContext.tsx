@@ -6,10 +6,12 @@ import React, {
   useMemo,
   useState,
 } from 'react';
+import { Image } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api, ApiUser } from '../services/api';
 
 const AUTH_STORAGE_KEY = '@salesmart_auth_session';
+const PRODUCTS_CACHE_KEY = '@salesmart_products_cache';
 import {
   AdStatus,
   BuyerRequest,
@@ -220,14 +222,40 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
       .catch(() => {});
   }, []);
 
-  // Auto-refresh live feed every 15s so newly approved ads appear without manual refresh
+  // Restore cached products immediately on app start
+  useEffect(() => {
+    AsyncStorage.getItem(PRODUCTS_CACHE_KEY)
+      .then(raw => {
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setProducts(prev => (prev.length === 0 ? parsed : prev));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  // Auto-refresh live feed every 15s without flickering already-loaded images
   useEffect(() => {
     const interval = setInterval(() => {
       api
         .getPhones()
-        .then(res => {
+        .then(async res => {
           if (res.phones) {
-            setProducts(res.phones.map(mapBackendPhone));
+            const dbPhones = res.phones.map(mapBackendPhone);
+            await Promise.all(
+              dbPhones.map(p => Image.prefetch(p.image).catch(() => false)),
+            );
+            setProducts(prev => {
+              const prevIds = prev.map(x => x.id).join(',');
+              const nextIds = dbPhones.map(x => x.id).join(',');
+              if (prevIds === nextIds) return prev;
+              AsyncStorage.setItem(
+                PRODUCTS_CACHE_KEY,
+                JSON.stringify(dbPhones),
+              ).catch(() => {});
+              return dbPhones;
+            });
           }
         })
         .catch(() => {});
@@ -306,7 +334,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
         }
         if (phonesRes.phones?.length > 0) {
           const dbPhones = phonesRes.phones.map(mapBackendPhone);
+          await Promise.all(
+            dbPhones.map(p => Image.prefetch(p.image).catch(() => false)),
+          );
+          if (!active) return;
           setProducts(dbPhones);
+          AsyncStorage.setItem(
+            PRODUCTS_CACHE_KEY,
+            JSON.stringify(dbPhones),
+          ).catch(() => {});
         }
         if (reqRes.requests?.length > 0) {
           const dbReqs: BuyerRequest[] = reqRes.requests.map(r => ({
