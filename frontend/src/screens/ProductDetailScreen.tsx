@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Dimensions,
   Image,
   Linking,
   ScrollView,
@@ -14,6 +15,8 @@ import { ProductCard } from '../components/ProductCard';
 import { useStore } from '../state/StoreContext';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../theme/tokens';
 import { Product } from '../types/store';
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 interface ProductDetailScreenProps {
   product: Product;
