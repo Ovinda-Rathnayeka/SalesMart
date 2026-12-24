@@ -149,9 +149,20 @@ const mapBackendPhone = (row: any): Product => ({
   rating: 4.9,
   reviewCount: 1,
   soldCount: Number(row.view_count || 0),
-  image:
-    row.image_url ||
-    'https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=600&q=80',
+  ...(() => {
+    const raw = row.image_url;
+    const fallback =
+      'https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=600&q=80';
+    if (typeof raw === 'string' && raw.trim().startsWith('[')) {
+      try {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr) && arr.length > 0) {
+          return { image: arr[0], photos: arr };
+        }
+      } catch {}
+    }
+    return { image: raw || fallback, photos: raw ? [raw] : [fallback] };
+  })(),
   badge:
     row.condition_type === 'brand_new'
       ? 'SEALED'
@@ -686,7 +697,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
                     : api.uploadImageToS3(uri, authToken),
                 ),
               );
-              uploadedUrl = urls[0] || null;
+              uploadedUrl =
+                urls.length > 1 ? JSON.stringify(urls) : urls[0] || null;
             }
             await api.createPhoneAd(
               {

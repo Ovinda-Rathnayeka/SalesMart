@@ -109,6 +109,10 @@ async function initDb() {
       );
     }
 
+    await connection.query(
+      'ALTER TABLE mobile_ads MODIFY COLUMN image_url TEXT NULL',
+    );
+
     const [[{ cnt }]] = await connection.query(
       'SELECT COUNT(*) AS cnt FROM phone_brands',
     );

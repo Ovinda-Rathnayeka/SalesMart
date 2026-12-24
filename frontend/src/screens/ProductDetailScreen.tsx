@@ -64,13 +64,30 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}>
-        {/* Hero Image */}
+        {/* Hero Image(s) */}
         <View style={styles.imageContainer}>
-          <Image
-            source={{ uri: product.image }}
-            style={styles.heroImage}
-            resizeMode="contain"
-          />
+          {product.photos && product.photos.length > 1 ? (
+            <ScrollView
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator={false}
+              style={{ width: '100%', height: '100%' }}>
+              {product.photos.map((uri, idx) => (
+                <Image
+                  key={`${uri}-${idx}`}
+                  source={{ uri }}
+                  style={{ width: SCREEN_WIDTH, height: '100%' }}
+                  resizeMode="contain"
+                />
+              ))}
+            </ScrollView>
+          ) : (
+            <Image
+              source={{ uri: product.image }}
+              style={styles.heroImage}
+              resizeMode="contain"
+            />
+          )}
           <View pointerEvents="none" style={styles.watermarkCenter}>
             <Text style={styles.watermarkCenterText}>SalesMart</Text>
           </View>

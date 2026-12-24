@@ -19,7 +19,7 @@ const s3Client = new S3Client({
       : undefined,
 });
 
-const signImageUrl = async url => {
+const signSingleUrl = async url => {
   if (!url || typeof url !== 'string') return url;
   const bucket = process.env.S3_BUCKET_NAME;
   if (!bucket || !url.includes(`${bucket}.s3.`)) return url;
@@ -34,6 +34,22 @@ const signImageUrl = async url => {
   } catch {
     return url;
   }
+};
+
+const signImageUrl = async raw => {
+  if (!raw || typeof raw !== 'string') return raw;
+  if (raw.trim().startsWith('[')) {
+    try {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr)) {
+        const signed = await Promise.all(arr.map(signSingleUrl));
+        return JSON.stringify(signed);
+      }
+    } catch {
+      // fall through
+    }
+  }
+  return signSingleUrl(raw);
 };
 
 let cachedFallbackCatalog = null;
