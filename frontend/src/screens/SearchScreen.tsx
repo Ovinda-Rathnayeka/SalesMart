@@ -10,7 +10,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '@expo/vector-icons/MaterialCommunityIcons';
 import { ProductCard } from '../components/ProductCard';
-import { TRENDING_SEARCHES } from '../data/mockCatalog';
+
+const TRENDING_SEARCHES = ['iPhone 15 Pro', 'Samsung S24', 'Pixel 8', 'Brand New'];
 import { useStore } from '../state/StoreContext';
 import { COLORS, RADIUS, SPACING } from '../theme/tokens';
 import { Product } from '../types/store';
