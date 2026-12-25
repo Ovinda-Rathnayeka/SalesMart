@@ -16,7 +16,6 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import Icon from '@expo/vector-icons/MaterialCommunityIcons';
-import { SL_PROVINCES } from '../data/slLocations';
 import { api } from '../services/api';
 import { useStore } from '../state/StoreContext';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../theme/tokens';
@@ -218,26 +217,6 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
   const [adProvince, setAdProvince] = useState(currentUser?.province || '');
   const [adDistrict, setAdDistrict] = useState(currentUser?.district || '');
   const [adCity, setAdCity] = useState(currentUser?.city || '');
-  const [locPicker, setLocPicker] = useState<
-    'province' | 'district' | 'city' | null
-  >(null);
-
-  const locDistricts = useMemo(() => {
-    const p = SL_PROVINCES.find(item => item.name === adProvince);
-    return p ? p.districts : SL_PROVINCES.flatMap(item => item.districts);
-  }, [adProvince]);
-
-  const locCities = useMemo(() => {
-    const d = locDistricts.find(item => item.name === adDistrict);
-    return d ? d.cities : [];
-  }, [locDistricts, adDistrict]);
-
-  const locPickerOptions = useMemo(() => {
-    if (locPicker === 'province') return SL_PROVINCES.map(p => p.name);
-    if (locPicker === 'district') return locDistricts.map(d => d.name);
-    if (locPicker === 'city') return locCities;
-    return [];
-  }, [locPicker, locDistricts, locCities]);
 
   const togglePhoneSelection = (num: string) => {
     setSelectedPhones(prev => {
@@ -979,40 +958,31 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>6. Location</Text>
             <Text style={styles.label}>Province</Text>
-            <TouchableOpacity
-              onPress={() => setLocPicker('province')}
-              style={styles.dropdownBox}>
-              <Text style={styles.dropdownBoxText}>
-                {adProvince || 'Select Province'}
-              </Text>
-              <Icon name="chevron-down" size={20} color={COLORS.textSecondary} />
-            </TouchableOpacity>
+            <TextInput
+              value={adProvince}
+              onChangeText={setAdProvince}
+              placeholder="e.g. Western"
+              placeholderTextColor={COLORS.textMuted}
+              style={styles.input}
+            />
 
             <Text style={[styles.label, { marginTop: SPACING.sm }]}>District</Text>
-            <TouchableOpacity
-              onPress={() => setLocPicker('district')}
-              style={styles.dropdownBox}>
-              <Text style={styles.dropdownBoxText}>
-                {adDistrict || 'Select District'}
-              </Text>
-              <Icon name="chevron-down" size={20} color={COLORS.textSecondary} />
-            </TouchableOpacity>
+            <TextInput
+              value={adDistrict}
+              onChangeText={setAdDistrict}
+              placeholder="e.g. Colombo"
+              placeholderTextColor={COLORS.textMuted}
+              style={styles.input}
+            />
 
             <Text style={[styles.label, { marginTop: SPACING.sm }]}>Main City</Text>
-            <TouchableOpacity
-              onPress={() => {
-                if (!adDistrict) {
-                  showToast('Please select a district first');
-                  return;
-                }
-                setLocPicker('city');
-              }}
-              style={styles.dropdownBox}>
-              <Text style={styles.dropdownBoxText}>
-                {adCity || 'Select City'}
-              </Text>
-              <Icon name="chevron-down" size={20} color={COLORS.textSecondary} />
-            </TouchableOpacity>
+            <TextInput
+              value={adCity}
+              onChangeText={setAdCity}
+              placeholder="e.g. Maharagama"
+              placeholderTextColor={COLORS.textMuted}
+              style={styles.input}
+            />
           </View>
         )}
 

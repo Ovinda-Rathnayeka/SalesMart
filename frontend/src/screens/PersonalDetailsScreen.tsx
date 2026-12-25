@@ -13,7 +13,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '@expo/vector-icons/MaterialCommunityIcons';
-import { SL_PROVINCES } from '../data/slLocations';
 import { useStore } from '../state/StoreContext';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../theme/tokens';
 
@@ -38,24 +37,6 @@ export const PersonalDetailsScreen: React.FC<PersonalDetailsScreenProps> = ({
   const [district, setDistrict] = useState(currentUser?.district || '');
   const [city, setCity] = useState(currentUser?.city || '');
   const [saving, setSaving] = useState(false);
-  const [picker, setPicker] = useState<PickerType>(null);
-
-  const districts = useMemo(() => {
-    const p = SL_PROVINCES.find(item => item.name === province);
-    return p ? p.districts : SL_PROVINCES.flatMap(item => item.districts);
-  }, [province]);
-
-  const cities = useMemo(() => {
-    const d = districts.find(item => item.name === district);
-    return d ? d.cities : [];
-  }, [districts, district]);
-
-  const pickerOptions = useMemo(() => {
-    if (picker === 'province') return SL_PROVINCES.map(p => p.name);
-    if (picker === 'district') return districts.map(d => d.name);
-    if (picker === 'city') return cities;
-    return [];
-  }, [picker, districts, cities]);
 
   const handleSave = async () => {
     if (!firstname.trim() || !lastname.trim() || !phone.trim()) {
@@ -145,49 +126,31 @@ export const PersonalDetailsScreen: React.FC<PersonalDetailsScreenProps> = ({
           <Text style={styles.sectionTitle}>Location &amp; Address</Text>
 
           <Text style={styles.label}>Province</Text>
-          <TouchableOpacity
-            onPress={() => setPicker('province')}
-            style={styles.selectBtn}>
-            <Text
-              style={[
-                styles.selectText,
-                !province && { color: COLORS.textMuted },
-              ]}>
-              {province || 'Select Province'}
-            </Text>
-            <Icon name="chevron-down" size={20} color={COLORS.textSecondary} />
-          </TouchableOpacity>
+          <TextInput
+            value={province}
+            onChangeText={setProvince}
+            placeholder="e.g. Western"
+            placeholderTextColor={COLORS.textMuted}
+            style={styles.input}
+          />
 
           <Text style={styles.label}>District</Text>
-          <TouchableOpacity
-            onPress={() => setPicker('district')}
-            style={styles.selectBtn}>
-            <Text
-              style={[
-                styles.selectText,
-                !district && { color: COLORS.textMuted },
-              ]}>
-              {district || 'Select District'}
-            </Text>
-            <Icon name="chevron-down" size={20} color={COLORS.textSecondary} />
-          </TouchableOpacity>
+          <TextInput
+            value={district}
+            onChangeText={setDistrict}
+            placeholder="e.g. Colombo"
+            placeholderTextColor={COLORS.textMuted}
+            style={styles.input}
+          />
 
           <Text style={styles.label}>Main City</Text>
-          <TouchableOpacity
-            onPress={() => {
-              if (!district) {
-                showToast('Please select a district first');
-                return;
-              }
-              setPicker('city');
-            }}
-            style={styles.selectBtn}>
-            <Text
-              style={[styles.selectText, !city && { color: COLORS.textMuted }]}>
-              {city || 'Select City'}
-            </Text>
-            <Icon name="chevron-down" size={20} color={COLORS.textSecondary} />
-          </TouchableOpacity>
+          <TextInput
+            value={city}
+            onChangeText={setCity}
+            placeholder="e.g. Maharagama"
+            placeholderTextColor={COLORS.textMuted}
+            style={styles.input}
+          />
 
           <Text style={styles.label}>Street Address</Text>
           <TextInput
