@@ -7,9 +7,14 @@ import {
   View,
 } from 'react-native';
 import Icon from '@expo/vector-icons/MaterialCommunityIcons';
-import { CATEGORIES } from '../data/mockCatalog';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../theme/tokens';
 import { CategoryId } from '../types/store';
+
+const CATEGORIES: { id: CategoryId; label: string; icon: string }[] = [
+  { id: 'all', label: 'All Phones', icon: 'cellphone' },
+  { id: 'brand_new', label: 'Brand New', icon: 'new-box' },
+  { id: 'second_hand', label: 'Used', icon: 'cellphone-check' },
+];
 
 interface CategoryStripProps {
   selectedCategory: CategoryId;
