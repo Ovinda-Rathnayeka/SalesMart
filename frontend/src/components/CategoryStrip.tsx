@@ -10,10 +10,16 @@ import Icon from '@expo/vector-icons/MaterialCommunityIcons';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../theme/tokens';
 import { CategoryId } from '../types/store';
 
-const CATEGORIES: { id: CategoryId; label: string; icon: string }[] = [
-  { id: 'all', label: 'All Phones', icon: 'cellphone' },
-  { id: 'brand_new', label: 'Brand New', icon: 'new-box' },
-  { id: 'second_hand', label: 'Used', icon: 'cellphone-check' },
+const CATEGORIES: {
+  id: CategoryId;
+  name: string;
+  icon: React.ComponentProps<typeof Icon>['name'];
+  color: string;
+  bgColor: string;
+}[] = [
+  { id: 'all', name: 'All Phones', icon: 'cellphone', color: COLORS.primary, bgColor: COLORS.primaryLight },
+  { id: 'brand_new', name: 'Brand New', icon: 'new-box', color: '#059669', bgColor: '#ECFDF5' },
+  { id: 'second_hand', name: 'Used', icon: 'cellphone-check', color: '#2563EB', bgColor: '#EFF6FF' },
 ];
 
 interface CategoryStripProps {
