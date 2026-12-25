@@ -1122,51 +1122,6 @@ export const SellPhoneScreen: React.FC<SellPhoneScreenProps> = ({
         </View>
       </Modal>
 
-      {/* Location Picker Modal */}
-      <Modal
-        visible={locPicker !== null}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setLocPicker(null)}>
-        <TouchableOpacity
-          activeOpacity={1}
-          onPress={() => setLocPicker(null)}
-          style={styles.modalOverlay}>
-          <View style={[styles.modalSheet, { maxHeight: '70%' }]}>
-            <Text style={styles.modalTitle}>
-              {locPicker === 'province'
-                ? 'Select Province'
-                : locPicker === 'district'
-                ? 'Select District'
-                : 'Select City'}
-            </Text>
-            <FlatList
-              data={locPickerOptions}
-              keyExtractor={item => item}
-              renderItem={({ item }) => (
-                <TouchableOpacity
-                  onPress={() => {
-                    if (locPicker === 'province') {
-                      setAdProvince(item);
-                      setAdDistrict('');
-                      setAdCity('');
-                    } else if (locPicker === 'district') {
-                      setAdDistrict(item);
-                      setAdCity('');
-                    } else if (locPicker === 'city') {
-                      setAdCity(item);
-                    }
-                    setLocPicker(null);
-                  }}
-                  style={styles.modalItem}>
-                  <Text style={styles.modalItemText}>{item}</Text>
-                </TouchableOpacity>
-              )}
-            />
-          </View>
-        </TouchableOpacity>
-      </Modal>
-
       {/* Warranty Picker Modal */}
       <Modal
         visible={warrantyDropdownOpen}

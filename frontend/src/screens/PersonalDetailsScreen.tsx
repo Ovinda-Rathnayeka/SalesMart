@@ -173,49 +173,6 @@ export const PersonalDetailsScreen: React.FC<PersonalDetailsScreenProps> = ({
         </TouchableOpacity>
       </ScrollView>
 
-      <Modal
-        visible={picker !== null}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setPicker(null)}>
-        <TouchableOpacity
-          activeOpacity={1}
-          onPress={() => setPicker(null)}
-          style={styles.modalOverlay}>
-          <View style={styles.modalSheet}>
-            <Text style={styles.modalTitle}>
-              {picker === 'province'
-                ? 'Select Province'
-                : picker === 'district'
-                ? 'Select District'
-                : 'Select City'}
-            </Text>
-            <FlatList
-              data={pickerOptions}
-              keyExtractor={item => item}
-              renderItem={({ item }) => (
-                <TouchableOpacity
-                  onPress={() => {
-                    if (picker === 'province') {
-                      setProvince(item);
-                      setDistrict('');
-                      setCity('');
-                    } else if (picker === 'district') {
-                      setDistrict(item);
-                      setCity('');
-                    } else if (picker === 'city') {
-                      setCity(item);
-                    }
-                    setPicker(null);
-                  }}
-                  style={styles.modalItem}>
-                  <Text style={styles.modalItemText}>{item}</Text>
-                </TouchableOpacity>
-              )}
-            />
-          </View>
-        </TouchableOpacity>
-      </Modal>
     </KeyboardAvoidingView>
   );
 };
