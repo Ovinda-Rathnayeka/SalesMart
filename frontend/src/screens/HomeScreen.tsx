@@ -125,10 +125,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               style={styles.logoImage}
               resizeMode="cover"
             />
-            <View>
-              <Text style={styles.logoText}>SalesMart</Text>
-              <Text style={styles.poweredText}>Powered by Team Infinix</Text>
-            </View>
           </View>
           <View style={styles.headerRight}>
             <TouchableOpacity
