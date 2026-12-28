@@ -68,16 +68,6 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
             resizeMode="cover"
           />
         </Animated.View>
-
-        <Animated.View
-          style={{
-            alignItems: 'center',
-            opacity: textOpacity,
-            transform: [{ translateY: textTranslateY }],
-          }}>
-          <Text style={styles.brandName}>SalesMart</Text>
-          <Text style={styles.tagline}>Sri Lanka&apos;s Phone Marketplace</Text>
-        </Animated.View>
       </View>
 
       <Animated.View style={[styles.footer, { opacity: textOpacity }]}>
