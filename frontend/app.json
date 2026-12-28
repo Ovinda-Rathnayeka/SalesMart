@@ -17,9 +17,15 @@
     },
     "android": {
       "package": "com.salesmart",
+      "usesCleartextTraffic": true,
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon.png",
         "backgroundColor": "#FFFFFF"
+      }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "3c7a522e-0bda-4159-83a6-8bb41eda8b46"
       }
     }
   }
