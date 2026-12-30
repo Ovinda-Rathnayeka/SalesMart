@@ -289,7 +289,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
         api
           .getMyRequests(authToken)
           .then(r => setMyRequests(r.requests || []))
-          .catch(() => {});
+          .catch((err: any) => {
+            showToast(err?.message || 'Failed to submit request to server');
+          });
         const mapped: UserAd[] = (res.ads || []).map((row: any) => ({
           id: String(row.ad_id),
           title: row.title,
@@ -827,7 +829,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
             },
             authToken,
           )
-          .catch(() => {});
+          .catch((err: any) => {
+            showToast(err?.message || 'Failed to submit request to server');
+          });
       }
       showToast('Request submitted for admin approval!');
     },
