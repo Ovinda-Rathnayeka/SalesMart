@@ -170,7 +170,7 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
                   </Text>
                 </View>
                 <Text style={styles.timeText}>
-                  {item.timeAgo} • {item.offersCount} offers
+                  {item.timeAgo}
                 </Text>
               </View>
 
