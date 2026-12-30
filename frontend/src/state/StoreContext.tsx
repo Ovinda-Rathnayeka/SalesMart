@@ -861,31 +861,65 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
         ],
       };
       setConversations(prev => [newConv, ...prev]);
+      if (authToken) {
+        api
+          .createConversation(peerName, contextTitle, authToken)
+          .then(res => {
+            if (res?.conversation_id) {
+              setConversations(prev =>
+                prev.map(c =>
+                  c.id === newId
+                    ? { ...c, id: String(res.conversation_id) }
+                    : c,
+                ),
+              );
+            }
+          })
+          .catch(() => {});
+      }
       return newId;
     },
-    [conversations],
+    [conversations, authToken],
   );
 
-  const sendChatMessage = useCallback((conversationId: string, text: string) => {
-    const trimmed = text.trim();
-    if (!trimmed) {
-      return;
-    }
-    const msgId = `m-${Date.now()}`;
-    setConversations(prev =>
-      prev.map(c =>
-        c.id === conversationId
-          ? {
-              ...c,
-              messages: [
-                ...c.messages,
-                { id: msgId, sender: 'me', text: trimmed, timestamp: 'Just now' },
-              ],
-            }
-          : c,
-      ),
-    );
-  }, []);
+  const sendChatMessage = useCallback(
+    (conversationId: string, text: string) => {
+      const trimmed = text.trim();
+      if (!trimmed) {
+        return;
+      }
+      const msgId = `m-${Date.now()}`;
+      setConversations(prev =>
+        prev.map(c =>
+          c.id === conversationId
+            ? {
+                ...c,
+                messages: [
+                  ...c.messages,
+                  { id: msgId, sender: 'me', text: trimmed, timestamp: 'Just now' },
+                ],
+              }
+            : c,
+        ),
+      );
+      if (authToken) {
+        const conv = conversations.find(c => c.id === conversationId);
+        if (/^\d+$/.test(conversationId)) {
+          api.sendMessage(conversationId, trimmed, authToken).catch(() => {});
+        } else if (conv) {
+          api
+            .createConversation(conv.peerName, conv.contextTitle, authToken)
+            .then(res => {
+              if (res?.conversation_id) {
+                return api.sendMessage(res.conversation_id, trimmed, authToken);
+              }
+            })
+            .catch(() => {});
+        }
+      }
+    },
+    [authToken, conversations],
+  );
 
   const updateAdStatus = useCallback(
     (adId: string, nextStatus: AdStatus, reason?: string) => {
