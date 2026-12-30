@@ -21,6 +21,21 @@ interface AdminAd {
   created_at: string;
 }
 
+interface AdminRequest {
+  request_id: number;
+  title: string;
+  category: string;
+  budget: number;
+  condition_pref: string;
+  location: string;
+  notes?: string | null;
+  status: 'pending' | 'open' | 'rejected' | 'closed';
+  reject_reason?: string | null;
+  buyer_name: string;
+  buyer_email: string;
+  buyer_phone: string;
+}
+
 const parseImages = (raw?: string | null): string[] => {
   if (!raw) return [];
   if (raw.trim().startsWith('[')) {
@@ -33,15 +48,59 @@ const parseImages = (raw?: string | null): string[] => {
 };
 
 export function App() {
+  const [section, setSection] = useState<'ads' | 'requests'>('ads');
   const [ads, setAds] = useState<AdminAd[]>([]);
+  const [requests, setRequests] = useState<AdminRequest[]>([]);
   const [filter, setFilter] = useState<'pending' | 'active' | 'rejected' | ''>('pending');
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState('');
 
   const [rejectTarget, setRejectTarget] = useState<AdminAd | null>(null);
+  const [rejectReqTarget, setRejectReqTarget] = useState<AdminRequest | null>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [previewAd, setPreviewAd] = useState<AdminAd | null>(null);
+
+  const loadRequests = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/requests/admin`);
+      const data = await res.json();
+      setRequests(data.requests || []);
+    } catch {
+      setToast('Failed to load buyer requests');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleReviewRequest = async (
+    reqId: number,
+    action: 'approve' | 'reject',
+    reason?: string,
+  ) => {
+    setSubmitting(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/requests/admin/${reqId}/review`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, reason }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setToast(data.error || 'Action failed');
+        return;
+      }
+      setToast(`Request #${reqId} ${action === 'approve' ? 'Approved' : 'Rejected'}`);
+      setRejectReqTarget(null);
+      setRejectReason('');
+      loadRequests();
+    } catch {
+      setToast('Network error while reviewing request');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const loadAds = async (status = filter) => {
     setLoading(true);
@@ -58,8 +117,12 @@ export function App() {
   };
 
   useEffect(() => {
-    loadAds(filter);
-  }, [filter]);
+    if (section === 'ads') {
+      loadAds(filter);
+    } else {
+      loadRequests();
+    }
+  }, [filter, section]);
 
   const handleReview = async (
     adId: number,
@@ -147,6 +210,121 @@ export function App() {
           </div>
         )}
 
+        <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
+          <button
+            onClick={() => setSection('ads')}
+            style={{
+              padding: '9px 18px',
+              borderRadius: 10,
+              border: '1px solid #CBD5E1',
+              background: section === 'ads' ? '#0F172A' : '#FFFFFF',
+              color: section === 'ads' ? '#FFFFFF' : '#334155',
+              fontWeight: 800,
+              cursor: 'pointer',
+            }}>
+            Phone Ads
+          </button>
+          <button
+            onClick={() => setSection('requests')}
+            style={{
+              padding: '9px 18px',
+              borderRadius: 10,
+              border: '1px solid #CBD5E1',
+              background: section === 'requests' ? '#0F172A' : '#FFFFFF',
+              color: section === 'requests' ? '#FFFFFF' : '#334155',
+              fontWeight: 800,
+              cursor: 'pointer',
+            }}>
+            Buyer Requests
+          </button>
+        </div>
+
+        {section === 'requests' ? (
+          <div style={{ display: 'grid', gap: 12 }}>
+            {requests.length === 0 ? (
+              <div style={{ background: '#FFFFFF', padding: 32, borderRadius: 12, textAlign: 'center', color: '#64748B', border: '1px solid #E2E8F0' }}>
+                No buyer requests found.
+              </div>
+            ) : (
+              requests.map(r => (
+                <div
+                  key={r.request_id}
+                  style={{
+                    background: '#FFFFFF',
+                    borderRadius: 12,
+                    padding: 16,
+                    border: '1px solid #E2E8F0',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 16,
+                    flexWrap: 'wrap',
+                  }}>
+                  <div style={{ flex: 1, minWidth: 260 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <strong style={{ fontSize: 16, color: '#0F172A' }}>{r.title}</strong>
+                      <span
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 800,
+                          padding: '2px 8px',
+                          borderRadius: 999,
+                          background:
+                            r.status === 'open'
+                              ? '#DCFCE7'
+                              : r.status === 'rejected'
+                              ? '#FEE2E2'
+                              : '#FEF3C7',
+                          color:
+                            r.status === 'open'
+                              ? '#15803D'
+                              : r.status === 'rejected'
+                              ? '#B91C1C'
+                              : '#B45309',
+                        }}>
+                        {r.status.toUpperCase()}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 13, color: '#475569', marginTop: 4 }}>
+                      {r.category.toUpperCase()} • {r.condition_pref} • {r.location} •{' '}
+                      <strong>Rs. {Number(r.budget).toLocaleString()}</strong>
+                    </div>
+                    <div style={{ fontSize: 12, color: '#64748B', marginTop: 4 }}>
+                      Buyer: {r.buyer_name} ({r.buyer_phone} • {r.buyer_email})
+                    </div>
+                    {r.reject_reason && (
+                      <div style={{ fontSize: 12, color: '#B91C1C', marginTop: 4, fontWeight: 600 }}>
+                        Reject Reason: {r.reject_reason}
+                      </div>
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    {r.status !== 'open' && (
+                      <button
+                        disabled={submitting}
+                        onClick={() => handleReviewRequest(r.request_id, 'approve')}
+                        style={{ background: '#16A34A', color: '#FFFFFF', border: 'none', borderRadius: 8, padding: '9px 16px', fontWeight: 700, cursor: 'pointer' }}>
+                        Approve
+                      </button>
+                    )}
+                    {r.status !== 'rejected' && (
+                      <button
+                        disabled={submitting}
+                        onClick={() => {
+                          setRejectReqTarget(r);
+                          setRejectReason('');
+                        }}
+                        style={{ background: '#EF4444', color: '#FFFFFF', border: 'none', borderRadius: 8, padding: '9px 16px', fontWeight: 700, cursor: 'pointer' }}>
+                        Reject
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        ) : (
+        <>
         <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
           {(
             [
@@ -318,6 +496,8 @@ export function App() {
             ))}
           </div>
         )}
+        </>
+        )}
       </main>
 
       {previewAd && (
@@ -391,7 +571,7 @@ export function App() {
         </div>
       )}
 
-      {rejectTarget && (
+      {(rejectTarget || rejectReqTarget) && (
         <div
           style={{
             position: 'fixed',
@@ -411,16 +591,13 @@ export function App() {
               maxWidth: 420,
             }}>
             <h3 style={{ margin: '0 0 8px', color: '#0F172A' }}>
-              Reject Ad: {rejectTarget.title}
+              Reject: {rejectTarget ? rejectTarget.title : rejectReqTarget?.title}
             </h3>
-            <p style={{ margin: '0 0 12px', fontSize: 13, color: '#64748B' }}>
-              This reason will be sent to {rejectTarget.seller_name} via Email &amp; SMS.
-            </p>
             <textarea
               rows={3}
               value={rejectReason}
               onChange={e => setRejectReason(e.target.value)}
-              placeholder="Enter reject reason (e.g. Blurry photos, Invalid IMEI)..."
+              placeholder="Enter reject reason..."
               style={{
                 width: '100%',
                 boxSizing: 'border-box',
@@ -433,7 +610,10 @@ export function App() {
             />
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
               <button
-                onClick={() => setRejectTarget(null)}
+                onClick={() => {
+                  setRejectTarget(null);
+                  setRejectReqTarget(null);
+                }}
                 style={{
                   background: '#F1F5F9',
                   color: '#334155',
@@ -447,9 +627,13 @@ export function App() {
               </button>
               <button
                 disabled={submitting || !rejectReason.trim()}
-                onClick={() =>
-                  handleReview(rejectTarget.ad_id, 'reject', rejectReason.trim())
-                }
+                onClick={() => {
+                  if (rejectTarget) {
+                    handleReview(rejectTarget.ad_id, 'reject', rejectReason.trim());
+                  } else if (rejectReqTarget) {
+                    handleReviewRequest(rejectReqTarget.request_id, 'reject', rejectReason.trim());
+                  }
+                }}
                 style={{
                   background: '#EF4444',
                   color: '#FFFFFF',

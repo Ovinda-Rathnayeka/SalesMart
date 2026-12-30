@@ -113,6 +113,19 @@ async function initDb() {
       'ALTER TABLE mobile_ads MODIFY COLUMN image_url TEXT NULL',
     );
 
+    const [reqCols] = await connection.query(
+      `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'buyer_requests' AND COLUMN_NAME = 'reject_reason'`,
+      [dbName],
+    );
+    if (reqCols.length === 0) {
+      await connection.query(
+        `ALTER TABLE buyer_requests
+         MODIFY COLUMN status ENUM('pending', 'open', 'rejected', 'closed') NOT NULL DEFAULT 'pending',
+         ADD COLUMN reject_reason VARCHAR(500) NULL AFTER status`,
+      );
+    }
+
     const [[{ cnt }]] = await connection.query(
       'SELECT COUNT(*) AS cnt FROM phone_brands',
     );

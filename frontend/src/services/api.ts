@@ -230,6 +230,9 @@ export const api = {
 
   getRequests: () => apiRequest<{ requests: any[] }>('/api/requests'),
 
+  getMyRequests: (token: string) =>
+    apiRequest<{ requests: any[] }>('/api/requests/my', {}, token),
+
   createRequest: (payload: Record<string, any>, token: string) =>
     apiRequest<{ request_id: number }>(
       '/api/requests',

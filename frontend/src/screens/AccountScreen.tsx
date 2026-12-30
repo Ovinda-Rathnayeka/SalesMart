@@ -43,6 +43,7 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
     logoutUser,
     updateUserProfile,
     userAds,
+    myRequests,
     showToast,
   } = useStore();
 
@@ -328,6 +329,30 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
           </TouchableOpacity>
         ))}
       </View>
+
+      {/* My Requests Status */}
+      {currentUser && (
+        <View style={styles.completionCard}>
+          <Text style={styles.completionTitle}>My Buyer Requests</Text>
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
+            <View style={[styles.percentPill, { flex: 1, alignItems: 'center' }]}>
+              <Text style={styles.percentText}>
+                Live: {myRequests.filter(r => r.status === 'open').length}
+              </Text>
+            </View>
+            <View style={[styles.percentPill, { flex: 1, alignItems: 'center', backgroundColor: '#FFFBEB' }]}>
+              <Text style={[styles.percentText, { color: '#D97706' }]}>
+                Pending: {myRequests.filter(r => r.status === 'pending').length}
+              </Text>
+            </View>
+            <View style={[styles.percentPill, { flex: 1, alignItems: 'center', backgroundColor: '#FEF2F2' }]}>
+              <Text style={[styles.percentText, { color: '#DC2626' }]}>
+                Rejected: {myRequests.filter(r => r.status === 'rejected').length}
+              </Text>
+            </View>
+          </View>
+        </View>
+      )}
 
       <View style={styles.card}>
         {MENU_ITEMS.map((item, idx) => (

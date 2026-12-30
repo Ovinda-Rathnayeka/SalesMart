@@ -69,6 +69,7 @@ interface StoreContextValue {
   buyerRequests: BuyerRequest[];
   conversations: ChatConversation[];
   userAds: UserAd[];
+  myRequests: any[];
   cart: CartItem[];
   wishlist: string[];
   selectedCategory: CategoryId;
@@ -205,6 +206,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
   const [conversations, setConversations] = useState<ChatConversation[]>([]);
 
   const [userAds, setUserAds] = useState<UserAd[]>([]);
+  const [myRequests, setMyRequests] = useState<any[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [wishlist, setWishlist] = useState<string[]>(['p1', 'p2']);
   const [selectedCategory, setSelectedCategory] = useState<CategoryId>('all');
@@ -284,6 +286,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
     const syncMyAds = async () => {
       try {
         const res = await api.getMyAds(authToken);
+        api
+          .getMyRequests(authToken)
+          .then(r => setMyRequests(r.requests || []))
+          .catch(() => {});
         const mapped: UserAd[] = (res.ads || []).map((row: any) => ({
           id: String(row.ad_id),
           title: row.title,
@@ -804,7 +810,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
         timeAgo: 'Just now',
         offersCount: 0,
       };
-      setBuyerRequests(prev => [newReq, ...prev]);
+      setMyRequests(prev => [
+        { ...newReq, status: 'pending' },
+        ...prev,
+      ]);
       if (authToken) {
         api
           .createRequest(
@@ -820,7 +829,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
           )
           .catch(() => {});
       }
-      showToast('Request posted! Resellers can now send offers.');
+      showToast('Request submitted for admin approval!');
     },
     [authToken, showToast],
   );
@@ -930,6 +939,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
       buyerRequests,
       conversations,
       userAds,
+      myRequests,
       cart,
       wishlist,
       selectedCategory,
@@ -965,6 +975,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
       buyerRequests,
       conversations,
       userAds,
+      myRequests,
       cart,
       wishlist,
       selectedCategory,
