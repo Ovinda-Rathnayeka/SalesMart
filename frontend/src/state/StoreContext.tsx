@@ -411,7 +411,17 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
             buyerName: r.buyer_name || 'Buyer',
             location: r.location || 'Colombo',
             notes: r.notes || '',
-            timeAgo: 'Live',
+            timeAgo: r.created_at
+              ? new Date(r.created_at).toLocaleString([], {
+                  month: 'short',
+                  day: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })
+              : 'Live',
+            isNew: r.created_at
+              ? Date.now() - new Date(r.created_at).getTime() < 24 * 60 * 60 * 1000
+              : false,
             offersCount: 0,
           }));
           setBuyerRequests(dbReqs);

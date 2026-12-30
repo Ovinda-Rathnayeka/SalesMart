@@ -169,9 +169,24 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
                     {isPart ? 'SPARE PART' : 'iPHONE WANTED'}
                   </Text>
                 </View>
-                <Text style={styles.timeText}>
-                  {item.timeAgo}
-                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  {(item as any).isNew && (
+                    <View
+                      style={{
+                        backgroundColor: '#DC2626',
+                        paddingHorizontal: 6,
+                        paddingVertical: 2,
+                        borderRadius: 4,
+                      }}>
+                      <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>
+                        NEW
+                      </Text>
+                    </View>
+                  )}
+                  <Text style={styles.timeText}>
+                    {item.timeAgo}
+                  </Text>
+                </View>
               </View>
 
               <Text style={styles.reqTitle}>{item.title}</Text>
