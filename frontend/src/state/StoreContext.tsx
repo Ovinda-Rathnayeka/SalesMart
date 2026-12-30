@@ -296,6 +296,18 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
             if (!r?.conversations) return;
             setConversations(prev => {
               const byId = new Map(prev.map(c => [c.id, c]));
+              if (!firstLoad) {
+                for (const c of r.conversations) {
+                  const id = String(c.conversation_id);
+                  const existing = byId.get(id);
+                  const prevLast = existing?.messages?.[existing.messages.length - 1]?.text;
+                  if (c.last_message && c.last_message !== prevLast) {
+                    showToast(
+                      `💬 ${c.peer_name || 'User'} (${c.context_title || 'Ad'}): ${c.last_message}`,
+                    );
+                  }
+                }
+              }
               return r.conversations.map((c: any) => {
                 const id = String(c.conversation_id);
                 const existing = byId.get(id);
