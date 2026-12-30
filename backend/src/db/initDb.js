@@ -136,6 +136,33 @@ async function initDb() {
       );
     }
 
+    const [convDelCols] = await connection.query(
+      `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'conversations' AND COLUMN_NAME = 'deleted_for_buyer'`,
+      [dbName],
+    );
+    if (convDelCols.length === 0) {
+      await connection.query(
+        `ALTER TABLE conversations
+         ADD COLUMN deleted_for_buyer TINYINT(1) NOT NULL DEFAULT 0,
+         ADD COLUMN deleted_for_seller TINYINT(1) NOT NULL DEFAULT 0`,
+      );
+    }
+
+    const [msgDelCols] = await connection.query(
+      `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'messages' AND COLUMN_NAME = 'deleted_for_everyone'`,
+      [dbName],
+    );
+    if (msgDelCols.length === 0) {
+      await connection.query(
+        `ALTER TABLE messages
+         ADD COLUMN deleted_for_everyone TINYINT(1) NOT NULL DEFAULT 0,
+         ADD COLUMN deleted_for_users TEXT NULL,
+         ADD COLUMN reaction VARCHAR(16) NULL`,
+      );
+    }
+
     const [[{ cnt }]] = await connection.query(
       'SELECT COUNT(*) AS cnt FROM phone_brands',
     );

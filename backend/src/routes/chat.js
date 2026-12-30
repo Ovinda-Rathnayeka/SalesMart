@@ -15,9 +15,10 @@ router.get('/conversations', requireAuth, async (req, res) => {
        FROM conversations c
        JOIN users b ON b.user_id = c.buyer_id
        JOIN users s ON s.user_id = c.seller_id
-       WHERE c.buyer_id = ? OR c.seller_id = ?
+       WHERE (c.buyer_id = ? AND c.deleted_for_buyer = 0)
+          OR (c.seller_id = ? AND c.deleted_for_seller = 0)
        ORDER BY c.updated_at DESC`,
-      [uid, uid, uid],
+      [uid, uid],
     );
     return res.json({ conversations: rows });
   } catch (err) {
@@ -52,6 +53,10 @@ router.post('/conversations', requireAuth, async (req, res) => {
       [buyer_id, seller_id, context_title],
     );
     if (existing.length > 0) {
+      await pool.execute(
+        'UPDATE conversations SET deleted_for_buyer = 0, deleted_for_seller = 0 WHERE conversation_id = ?',
+        [existing[0].conversation_id],
+      );
       return res.json({ conversation_id: existing[0].conversation_id });
     }
 
@@ -70,15 +75,23 @@ router.post('/conversations', requireAuth, async (req, res) => {
 // GET /api/chat/conversations/:id/messages
 router.get('/conversations/:id/messages', requireAuth, async (req, res) => {
   try {
+    const uid = String(req.user.user_id);
     const [rows] = await pool.execute(
-      `SELECT m.message_id, m.sender_id, m.text, m.created_at, u.username AS sender_name
+      `SELECT m.message_id, m.sender_id, m.text, m.created_at,
+              m.deleted_for_everyone, m.deleted_for_users, m.reaction,
+              u.username AS sender_name
        FROM messages m
        JOIN users u ON u.user_id = m.sender_id
        WHERE m.conversation_id = ?
        ORDER BY m.created_at ASC`,
       [req.params.id],
     );
-    return res.json({ messages: rows });
+    const visible = rows.filter(m => {
+      if (!m.deleted_for_users) return true;
+      const ids = String(m.deleted_for_users).split(',');
+      return !ids.includes(uid);
+    });
+    return res.json({ messages: visible });
   } catch (err) {
     console.error('Get messages error:', err);
     return res.status(500).json({ error: 'Failed to load messages' });
@@ -121,6 +134,79 @@ router.post('/conversations/:id/messages', requireAuth, async (req, res) => {
   } catch (err) {
     console.error('Send message error:', err);
     return res.status(500).json({ error: 'Failed to send message' });
+  }
+});
+
+// DELETE /api/chat/conversations/:id (Delete chat for current user)
+router.delete('/conversations/:id', requireAuth, async (req, res) => {
+  try {
+    const uid = req.user.user_id;
+    const convId = Number(req.params.id);
+    await pool.execute(
+      `UPDATE conversations
+       SET deleted_for_buyer = CASE WHEN buyer_id = ? THEN 1 ELSE deleted_for_buyer END,
+           deleted_for_seller = CASE WHEN seller_id = ? THEN 1 ELSE deleted_for_seller END
+       WHERE conversation_id = ? AND (buyer_id = ? OR seller_id = ?)`,
+      [uid, uid, convId, uid, uid],
+    );
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error('Delete conversation error:', err);
+    return res.status(500).json({ error: 'Failed to delete conversation' });
+  }
+});
+
+// DELETE /api/chat/messages/:id?mode=me|everyone
+router.delete('/messages/:id', requireAuth, async (req, res) => {
+  try {
+    const uid = req.user.user_id;
+    const msgId = Number(req.params.id);
+    const mode = req.query.mode === 'everyone' ? 'everyone' : 'me';
+    const [rows] = await pool.execute(
+      'SELECT sender_id, deleted_for_users FROM messages WHERE message_id = ? LIMIT 1',
+      [msgId],
+    );
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'Message not found' });
+    }
+    if (mode === 'everyone') {
+      if (Number(rows[0].sender_id) !== Number(uid)) {
+        return res.status(403).json({ error: 'Only sender can delete for everyone' });
+      }
+      await pool.execute(
+        "UPDATE messages SET deleted_for_everyone = 1, text = 'This message was deleted' WHERE message_id = ?",
+        [msgId],
+      );
+      return res.json({ ok: true, mode: 'everyone' });
+    }
+    const existing = rows[0].deleted_for_users ? String(rows[0].deleted_for_users).split(',') : [];
+    if (!existing.includes(String(uid))) {
+      existing.push(String(uid));
+    }
+    await pool.execute(
+      'UPDATE messages SET deleted_for_users = ? WHERE message_id = ?',
+      [existing.join(','), msgId],
+    );
+    return res.json({ ok: true, mode: 'me' });
+  } catch (err) {
+    console.error('Delete message error:', err);
+    return res.status(500).json({ error: 'Failed to delete message' });
+  }
+});
+
+// PATCH /api/chat/messages/:id/reaction
+router.patch('/messages/:id/reaction', requireAuth, async (req, res) => {
+  try {
+    const msgId = Number(req.params.id);
+    const { reaction } = req.body;
+    await pool.execute(
+      'UPDATE messages SET reaction = ? WHERE message_id = ?',
+      [reaction || null, msgId],
+    );
+    return res.json({ ok: true, reaction: reaction || null });
+  } catch (err) {
+    console.error('Reaction error:', err);
+    return res.status(500).json({ error: 'Failed to update reaction' });
   }
 });
 

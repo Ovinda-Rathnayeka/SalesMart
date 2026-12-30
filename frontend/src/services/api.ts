@@ -305,6 +305,38 @@ export const api = {
       token,
     ),
 
+  deleteConversation: (convId: string | number, token: string) =>
+    apiRequest(
+      `/api/chat/conversations/${convId}`,
+      { method: 'DELETE' },
+      token,
+    ),
+
+  deleteMessage: (
+    msgId: string | number,
+    mode: 'me' | 'everyone',
+    token: string,
+  ) =>
+    apiRequest(
+      `/api/chat/messages/${msgId}?mode=${mode}`,
+      { method: 'DELETE' },
+      token,
+    ),
+
+  reactToMessage: (
+    msgId: string | number,
+    reaction: string | null,
+    token: string,
+  ) =>
+    apiRequest(
+      `/api/chat/messages/${msgId}/reaction`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ reaction }),
+      },
+      token,
+    ),
+
   presignUpload: (fileName: string, contentType: string, token: string) =>
     apiRequest<{ uploadUrl: string; publicUrl: string; key: string }>(
       '/api/upload/presign',
