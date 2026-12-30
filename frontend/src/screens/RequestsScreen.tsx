@@ -20,6 +20,14 @@ interface RequestsScreenProps {
   onOpenChat: (peerName: string, contextTitle: string) => void;
 }
 
+const SL_DISTRICTS = [
+  'Colombo', 'Gampaha', 'Kalutara', 'Kandy', 'Matale', 'Nuwara Eliya',
+  'Galle', 'Matara', 'Hambantota', 'Kurunegala', 'Puttalam', 'Ratnapura',
+  'Kegalle', 'Badulla', 'Monaragala', 'Anuradhapura', 'Polonnaruwa',
+  'Batticaloa', 'Ampara', 'Trincomalee', 'Jaffna', 'Kilinochchi',
+  'Mannar', 'Vavuniya', 'Mullaitivu',
+];
+
 export const RequestsScreen: React.FC<RequestsScreenProps> = ({
   onOpenChat,
 }) => {
@@ -33,8 +41,9 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
   const [reqCategory, setReqCategory] = useState<RequestCategory>('part');
   const [title, setTitle] = useState('');
   const [budget, setBudget] = useState('');
-  const [conditionPref, setConditionPref] = useState('Original / Clean');
+  const [conditionPref, setConditionPref] = useState<'Brand New' | 'Used'>('Used');
   const [location, setLocation] = useState('Colombo');
+  const [locationDropdownOpen, setLocationDropdownOpen] = useState(false);
   const [notes, setNotes] = useState('');
 
   const filteredRequests = useMemo(() => {
@@ -46,12 +55,12 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
 
   const handleSubmit = () => {
     if (!title.trim()) {
-      showToast('Enter the iPhone or spare part you need');
+      showToast('Enter the phone or spare part you need');
       return;
     }
-    const numBudget = Number(budget);
+    const numBudget = Number(budget.replace(/,/g, ''));
     if (!numBudget || numBudget <= 0) {
-      showToast('Enter your target budget ($)');
+      showToast('Enter your target budget (Rs.)');
       return;
     }
     addBuyerRequest({
@@ -95,7 +104,7 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
           {(
             [
               ['all', 'All Requests'],
-              ['phone', 'iPhones'],
+              ['phone', 'Phones'],
               ['part', 'Spare Parts'],
             ] as [FilterTab, string][]
           ).map(([id, label]) => {
@@ -226,7 +235,7 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
                     styles.typeBtnText,
                     reqCategory === 'phone' && styles.typeBtnTextActive,
                   ]}>
-                  Need iPhone
+                  Need Phone
                 </Text>
               </TouchableOpacity>
 
@@ -260,8 +269,8 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
               onChangeText={setTitle}
               placeholder={
                 reqCategory === 'part'
-                  ? 'e.g. iPhone 12 Pro Back Camera Original'
-                  : 'e.g. iPhone 16 Pro 256GB Desert Titanium'
+                  ? 'e.g. Samsung S24 / iPhone 12 Pro Back Camera'
+                  : 'e.g. Samsung S24 Ultra / iPhone 15 Pro 256GB'
               }
               placeholderTextColor={COLORS.textMuted}
               style={styles.input}
@@ -270,28 +279,55 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
             <View style={styles.rowInputs}>
               <TextInput
                 value={budget}
-                onChangeText={t => setBudget(t.replace(/[^0-9]/g, ''))}
+                onChangeText={t => {
+                  const digits = t.replace(/\D/g, '');
+                  setBudget(digits ? Number(digits).toLocaleString('en-US') : '');
+                }}
                 keyboardType="numeric"
-                placeholder="Budget ($)"
+                placeholder="Budget (Rs.)"
                 placeholderTextColor={COLORS.textMuted}
                 style={[styles.input, { flex: 1 }]}
               />
-              <TextInput
-                value={location}
-                onChangeText={setLocation}
-                placeholder="Location"
-                placeholderTextColor={COLORS.textMuted}
-                style={[styles.input, { flex: 1 }]}
-              />
+              <TouchableOpacity
+                onPress={() => setLocationDropdownOpen(true)}
+                style={[
+                  styles.input,
+                  {
+                    flex: 1,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  },
+                ]}>
+                <Text style={{ fontSize: 13, color: COLORS.textPrimary, fontWeight: '600' }}>
+                  {location}
+                </Text>
+                <Icon name="chevron-down" size={18} color={COLORS.textSecondary} />
+              </TouchableOpacity>
             </View>
 
-            <TextInput
-              value={conditionPref}
-              onChangeText={setConditionPref}
-              placeholder="Condition (e.g. Brand New / Original Pulled)"
-              placeholderTextColor={COLORS.textMuted}
-              style={styles.input}
-            />
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {(['Brand New', 'Used'] as const).map(cond => {
+                const active = conditionPref === cond;
+                return (
+                  <TouchableOpacity
+                    key={cond}
+                    onPress={() => setConditionPref(cond)}
+                    style={[
+                      styles.typeBtn,
+                      active && styles.typeBtnActive,
+                    ]}>
+                    <Text
+                      style={[
+                        styles.typeBtnText,
+                        active && styles.typeBtnTextActive,
+                      ]}>
+                      {cond}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
 
             <TextInput
               value={notes}
@@ -311,6 +347,45 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
             </TouchableOpacity>
           </View>
         </View>
+      </Modal>
+      <Modal
+        visible={locationDropdownOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setLocationDropdownOpen(false)}>
+        <TouchableOpacity
+          activeOpacity={1}
+          onPress={() => setLocationDropdownOpen(false)}
+          style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { maxHeight: '70%' }]}>
+            <Text style={styles.modalTitle}>Select District</Text>
+            <FlatList
+              data={SL_DISTRICTS}
+              keyExtractor={item => item}
+              renderItem={({ item }) => (
+                <TouchableOpacity
+                  onPress={() => {
+                    setLocation(item);
+                    setLocationDropdownOpen(false);
+                  }}
+                  style={{
+                    paddingVertical: 12,
+                    borderBottomWidth: 1,
+                    borderBottomColor: COLORS.borderLight,
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                  }}>
+                  <Text style={{ fontSize: 14, fontWeight: '600', color: COLORS.textPrimary }}>
+                    {item}
+                  </Text>
+                  {location === item && (
+                    <Icon name="check" size={18} color={COLORS.primary} />
+                  )}
+                </TouchableOpacity>
+              )}
+            />
+          </View>
+        </TouchableOpacity>
       </Modal>
     </View>
   );
