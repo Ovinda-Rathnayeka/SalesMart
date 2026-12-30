@@ -18,6 +18,7 @@ type FilterTab = 'all' | RequestCategory;
 
 interface RequestsScreenProps {
   onOpenChat: (peerName: string, contextTitle: string) => void;
+  onRequireAuth?: () => void;
 }
 
 const SL_DISTRICTS = [
@@ -30,9 +31,10 @@ const SL_DISTRICTS = [
 
 export const RequestsScreen: React.FC<RequestsScreenProps> = ({
   onOpenChat,
+  onRequireAuth,
 }) => {
   const insets = useSafeAreaInsets();
-  const { buyerRequests, addBuyerRequest, showToast } = useStore();
+  const { buyerRequests, addBuyerRequest, currentUser, showToast } = useStore();
 
   const [filter, setFilter] = useState<FilterTab>('all');
   const [modalOpen, setModalOpen] = useState(false);
@@ -93,7 +95,14 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
           </View>
           <TouchableOpacity
             activeOpacity={0.9}
-            onPress={() => setModalOpen(true)}
+            onPress={() => {
+              if (!currentUser) {
+                showToast('Please sign in to post a request');
+                if (onRequireAuth) onRequireAuth();
+                return;
+              }
+              setModalOpen(true);
+            }}
             style={styles.postBtn}>
             <Icon name="plus" size={16} color={COLORS.secondary} />
             <Text style={styles.postBtnText}>Post Request</Text>
