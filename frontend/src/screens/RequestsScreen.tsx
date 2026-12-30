@@ -180,10 +180,14 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
               ) : null}
 
               <View style={styles.metaBar}>
-                <View>
-                  <Text style={styles.budgetLabel}>Target Budget</Text>
-                  <Text style={styles.budgetVal}>${item.budget}</Text>
-                </View>
+                {Number(item.budget) > 0 && (
+                  <View>
+                    <Text style={styles.budgetLabel}>Price</Text>
+                    <Text style={styles.budgetVal}>
+                      Rs. {Number(item.budget).toLocaleString()}
+                    </Text>
+                  </View>
+                )}
                 <View style={{ alignItems: 'flex-end' }}>
                   <Text style={styles.condText}>{item.conditionPref}</Text>
                   <Text style={styles.buyerText}>
