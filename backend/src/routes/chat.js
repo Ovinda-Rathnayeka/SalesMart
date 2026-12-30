@@ -29,12 +29,21 @@ router.get('/conversations', requireAuth, async (req, res) => {
 // POST /api/chat/conversations
 router.post('/conversations', requireAuth, async (req, res) => {
   try {
-    const { seller_id, context_title } = req.body;
+    let { seller_id, peer_username, context_title } = req.body;
     const buyer_id = req.user.user_id;
+    if (!seller_id && peer_username) {
+      const [uRows] = await pool.execute(
+        'SELECT user_id FROM users WHERE username = ? LIMIT 1',
+        [String(peer_username).trim()],
+      );
+      if (uRows.length > 0) {
+        seller_id = uRows[0].user_id;
+      }
+    }
     if (!seller_id || !context_title) {
       return res
         .status(400)
-        .json({ error: 'seller_id and context_title required' });
+        .json({ error: 'seller_id (or peer_username) and context_title required' });
     }
 
     const [existing] = await pool.execute(

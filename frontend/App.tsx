@@ -48,6 +48,11 @@ function MainTabsContainer({ navigation }: { navigation: any }) {
   };
 
   const handleOpenChat = (peerName: string, contextTitle: string) => {
+    if (!currentUser) {
+      showToast('Please sign in to send messages');
+      navigation.navigate('Auth', { initialMode: 'login' });
+      return;
+    }
     const conversationId = openOrCreateChat(peerName, contextTitle);
     navigation.navigate('Chat', { conversationId });
   };
@@ -80,7 +85,12 @@ function MainTabsContainer({ navigation }: { navigation: any }) {
         )}
         {activeTab === 'live_bid' && <LiveBidScreen />}
         {activeTab === 'requests' && (
-          <RequestsScreen onOpenChat={handleOpenChat} />
+          <RequestsScreen
+            onOpenChat={handleOpenChat}
+            onRequireAuth={() =>
+              navigation.navigate('Auth', { initialMode: 'login' })
+            }
+          />
         )}
       </View>
 

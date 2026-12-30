@@ -246,6 +246,27 @@ export const api = {
   getConversations: (token: string) =>
     apiRequest<{ conversations: any[] }>('/api/chat/conversations', {}, token),
 
+  createConversation: (
+    peer_username: string,
+    context_title: string,
+    token: string,
+  ) =>
+    apiRequest<{ conversation_id: number }>(
+      '/api/chat/conversations',
+      {
+        method: 'POST',
+        body: JSON.stringify({ peer_username, context_title }),
+      },
+      token,
+    ),
+
+  getMessages: (convId: string | number, token: string) =>
+    apiRequest<{ messages: any[] }>(
+      `/api/chat/conversations/${convId}/messages`,
+      {},
+      token,
+    ),
+
   sendMessage: (convId: string | number, text: string, token: string) =>
     apiRequest(
       `/api/chat/conversations/${convId}/messages`,
