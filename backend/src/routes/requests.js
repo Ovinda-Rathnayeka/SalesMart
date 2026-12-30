@@ -136,7 +136,7 @@ router.post('/', requireAuth, async (req, res) => {
     return res.status(201).json({ request_id: result.insertId });
   } catch (err) {
     console.error('Create request error:', err);
-    return res.status(500).json({ error: 'Failed to post buyer request' });
+    return res.status(500).json({ error: err.message || 'Failed to post buyer request' });
   }
 });
 
