@@ -140,6 +140,49 @@ router.post('/', requireAuth, async (req, res) => {
   }
 });
 
+// PUT /api/requests/:id (Edit buyer request and send back to admin approval)
+router.put('/:id', requireAuth, async (req, res) => {
+  try {
+    const {
+      title,
+      category = 'phone',
+      budget,
+      condition_pref = 'Any Clean Condition',
+      location = 'Colombo',
+      notes = '',
+    } = req.body;
+
+    if (!title || budget === undefined || budget === null || Number(budget) < 0) {
+      return res.status(400).json({ error: 'title and valid budget are required' });
+    }
+
+    const [result] = await pool.execute(
+      `UPDATE buyer_requests
+       SET title = ?, category = ?, budget = ?, condition_pref = ?, location = ?, notes = ?,
+           status = 'pending', reject_reason = NULL
+       WHERE request_id = ? AND buyer_id = ?`,
+      [
+        title.trim(),
+        category,
+        Number(budget),
+        condition_pref,
+        location,
+        notes,
+        req.params.id,
+        req.user.user_id,
+      ],
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Request not found' });
+    }
+    return res.json({ request_id: Number(req.params.id), status: 'pending' });
+  } catch (err) {
+    console.error('Update request error:', err);
+    return res.status(500).json({ error: err.message || 'Failed to update buyer request' });
+  }
+});
+
 // PATCH /api/requests/:id/status (Deactivate buyer request)
 router.patch('/:id/status', requireAuth, async (req, res) => {
   try {

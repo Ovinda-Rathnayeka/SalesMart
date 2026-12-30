@@ -50,6 +50,13 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
   } = useStore();
 
   const [reqModalStatus, setReqModalStatus] = useState<'open' | 'pending' | 'rejected' | null>(null);
+  const [editingReq, setEditingReq] = useState<any | null>(null);
+  const [editReqTitle, setEditReqTitle] = useState('');
+  const [editReqBudget, setEditReqBudget] = useState('');
+  const [editReqCondition, setEditReqCondition] = useState('');
+  const [editReqLocation, setEditReqLocation] = useState('');
+  const [editReqNotes, setEditReqNotes] = useState('');
+  const [savingReq, setSavingReq] = useState(false);
 
   const [authModalOpen, setAuthModalOpen] = useState(initialOpenAuth);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
@@ -199,6 +206,208 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
       setPassword('');
     }
   };
+
+  const openEditRequest = (r: any) => {
+    setEditingReq(r);
+    setEditReqTitle(r.title || '');
+    setEditReqBudget(String(r.budget ?? 0));
+    setEditReqCondition(r.condition_pref || r.conditionPref || 'Any Clean Condition');
+    setEditReqLocation(r.location || 'Colombo');
+    setEditReqNotes(r.notes || '');
+  };
+
+  if (editingReq) {
+    return (
+      <View style={[styles.container, { paddingTop: Math.max(insets.top, 14) }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: SPACING.md, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: COLORS.border, backgroundColor: COLORS.surface, gap: 10 }}>
+          <TouchableOpacity onPress={() => setEditingReq(null)} style={{ padding: 4 }}>
+            <Icon name="arrow-left" size={22} color={COLORS.textPrimary} />
+          </TouchableOpacity>
+          <Text style={{ fontSize: 17, fontWeight: '800', color: COLORS.textPrimary }}>
+            Edit Buyer Request
+          </Text>
+        </View>
+        <ScrollView contentContainerStyle={{ padding: SPACING.md, gap: 12 }}>
+          <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.textSecondary }}>Phone / Part Needed</Text>
+          <TextInput
+            value={editReqTitle}
+            onChangeText={setEditReqTitle}
+            placeholder="e.g. iPhone 13 Pro 256GB"
+            style={styles.input}
+          />
+          <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.textSecondary }}>Target Budget (Rs.)</Text>
+          <TextInput
+            value={editReqBudget}
+            onChangeText={setEditReqBudget}
+            keyboardType="numeric"
+            placeholder="0"
+            style={styles.input}
+          />
+          <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.textSecondary }}>Condition</Text>
+          <TextInput
+            value={editReqCondition}
+            onChangeText={setEditReqCondition}
+            placeholder="Brand New / Used"
+            style={styles.input}
+          />
+          <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.textSecondary }}>Location</Text>
+          <TextInput
+            value={editReqLocation}
+            onChangeText={setEditReqLocation}
+            placeholder="Colombo"
+            style={styles.input}
+          />
+          <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.textSecondary }}>Notes</Text>
+          <TextInput
+            value={editReqNotes}
+            onChangeText={setEditReqNotes}
+            placeholder="Additional details..."
+            multiline
+            style={[styles.input, { minHeight: 80, textAlignVertical: 'top' }]}
+          />
+          <TouchableOpacity
+            disabled={savingReq}
+            onPress={() => {
+              if (!editReqTitle.trim()) {
+                showToast('Enter the phone or part you need');
+                return;
+              }
+              const numBudget = editReqBudget.trim() ? Number(editReqBudget.replace(/,/g, '')) : 0;
+              if (Number.isNaN(numBudget) || numBudget < 0) {
+                showToast('Enter a valid target budget');
+                return;
+              }
+              if (!authToken) return;
+              setSavingReq(true);
+              api
+                .updateRequest(
+                  editingReq.request_id,
+                  {
+                    title: editReqTitle.trim(),
+                    category: editingReq.category || 'phone',
+                    budget: numBudget,
+                    condition_pref: editReqCondition.trim() || 'Any Clean Condition',
+                    location: editReqLocation.trim() || 'Colombo',
+                    notes: editReqNotes.trim(),
+                  },
+                  authToken,
+                )
+                .then(() => {
+                  showToast('Request updated & sent for admin approval');
+                  setEditingReq(null);
+                  setReqModalStatus('pending');
+                })
+                .catch((err: any) => showToast(err?.message || 'Failed to update request'))
+                .finally(() => setSavingReq(false));
+            }}
+            style={[styles.submitBtn, { marginTop: 8, opacity: savingReq ? 0.6 : 1 }]}>
+            <Text style={styles.submitText}>
+              {savingReq ? 'Saving...' : 'Save & Send for Approval'}
+            </Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  if (reqModalStatus !== null) {
+    const filteredReqs = myRequests.filter(r => r.status === reqModalStatus);
+    return (
+      <View style={[styles.container, { paddingTop: Math.max(insets.top, 14) }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: SPACING.md, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: COLORS.border, backgroundColor: COLORS.surface, gap: 10 }}>
+          <TouchableOpacity onPress={() => setReqModalStatus(null)} style={{ padding: 4 }}>
+            <Icon name="arrow-left" size={22} color={COLORS.textPrimary} />
+          </TouchableOpacity>
+          <Text style={{ fontSize: 17, fontWeight: '800', color: COLORS.textPrimary }}>
+            {reqModalStatus === 'open'
+              ? 'Live Buyer Requests'
+              : reqModalStatus === 'pending'
+              ? 'Pending Buyer Requests'
+              : 'Rejected Buyer Requests'}
+          </Text>
+        </View>
+        <ScrollView contentContainerStyle={{ padding: SPACING.md, gap: 10 }}>
+          {filteredReqs.length === 0 ? (
+            <Text style={{ color: COLORS.textSecondary, textAlign: 'center', paddingVertical: 30 }}>
+              No requests in this category.
+            </Text>
+          ) : (
+            filteredReqs.map((r, idx) => {
+              const daysLeft = r.expires_at
+                ? Math.max(0, Math.ceil((new Date(r.expires_at).getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
+                : null;
+              return (
+                <View
+                  key={`${r.request_id ?? idx}`}
+                  style={{
+                    backgroundColor: COLORS.surface,
+                    borderRadius: RADIUS.md,
+                    padding: SPACING.md,
+                    borderWidth: 1,
+                    borderColor: COLORS.border,
+                    gap: 4,
+                  }}>
+                  <Text style={{ fontSize: 15, fontWeight: '800', color: COLORS.textPrimary }}>
+                    {r.title}
+                  </Text>
+                  <Text style={{ fontSize: 12, color: COLORS.textSecondary }}>
+                    Rs. {Number(r.budget || 0).toLocaleString()} • {r.location} • {r.condition_pref || r.conditionPref}
+                  </Text>
+                  {daysLeft !== null && r.status === 'open' && (
+                    <Text style={{ fontSize: 11, color: COLORS.primary, fontWeight: '700' }}>
+                      {daysLeft} days left
+                    </Text>
+                  )}
+                  {r.reject_reason && (
+                    <Text style={{ fontSize: 11, color: '#DC2626', fontWeight: '700' }}>
+                      Reason: {r.reject_reason}
+                    </Text>
+                  )}
+                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+                    {r.request_id && authToken && (
+                      <TouchableOpacity
+                        onPress={() => openEditRequest(r)}
+                        style={{
+                          backgroundColor: '#EFF6FF',
+                          paddingHorizontal: 12,
+                          paddingVertical: 6,
+                          borderRadius: RADIUS.sm,
+                        }}>
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: '#2563EB' }}>
+                          Edit
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                    {(r.status === 'open' || r.status === 'pending') && r.request_id && authToken && (
+                      <TouchableOpacity
+                        onPress={() => {
+                          api.updateRequestStatus(r.request_id, 'closed', authToken)
+                            .then(() => {
+                              showToast('Request deactivated');
+                              setReqModalStatus(null);
+                            })
+                            .catch(() => showToast('Failed to deactivate'));
+                        }}
+                        style={{
+                          backgroundColor: '#FEE2E2',
+                          paddingHorizontal: 12,
+                          paddingVertical: 6,
+                          borderRadius: RADIUS.sm,
+                        }}>
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: '#DC2626' }}>
+                          Deactivate
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                </View>
+              );
+            })
+          )}
+        </ScrollView>
+      </View>
+    );
+  }
 
   return (
     <ScrollView
@@ -400,95 +609,6 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
         <Text style={styles.footerBrand}>SalesMart</Text>
         <Text style={styles.footerPowered}>Powered by Team Infinix</Text>
       </View>
-
-      {/* My Buyer Requests List Modal */}
-      <Modal
-        visible={reqModalStatus !== null}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setReqModalStatus(null)}>
-        <View style={styles.modalBackdrop}>
-          <ScrollView contentContainerStyle={styles.modalCard}>
-            <View style={styles.modalHead}>
-              <Text style={styles.modalTitle}>
-                {reqModalStatus === 'open'
-                  ? 'Live Buyer Requests'
-                  : reqModalStatus === 'pending'
-                  ? 'Pending Buyer Requests'
-                  : 'Rejected Buyer Requests'}
-              </Text>
-              <TouchableOpacity onPress={() => setReqModalStatus(null)}>
-                <Icon name="close" size={22} color={COLORS.textPrimary} />
-              </TouchableOpacity>
-            </View>
-            {myRequests.filter(r => r.status === reqModalStatus).length === 0 ? (
-              <Text style={{ color: COLORS.textSecondary, textAlign: 'center', paddingVertical: 20 }}>
-                No requests in this category.
-              </Text>
-            ) : (
-              myRequests
-                .filter(r => r.status === reqModalStatus)
-                .map((r, idx) => {
-                  const daysLeft = r.expires_at
-                    ? Math.max(0, Math.ceil((new Date(r.expires_at).getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
-                    : null;
-                  return (
-                    <View
-                      key={`${r.request_id ?? idx}`}
-                      style={{
-                        backgroundColor: COLORS.background,
-                        borderRadius: RADIUS.md,
-                        padding: SPACING.md,
-                        borderWidth: 1,
-                        borderColor: COLORS.border,
-                        gap: 4,
-                      }}>
-                      <Text style={{ fontSize: 14, fontWeight: '800', color: COLORS.textPrimary }}>
-                        {r.title}
-                      </Text>
-                      <Text style={{ fontSize: 12, color: COLORS.textSecondary }}>
-                        Rs. {Number(r.budget || 0).toLocaleString()} • {r.location} • {r.condition_pref || r.conditionPref}
-                      </Text>
-                      {daysLeft !== null && r.status === 'open' && (
-                        <Text style={{ fontSize: 11, color: COLORS.primary, fontWeight: '700' }}>
-                          {daysLeft} days left
-                        </Text>
-                      )}
-                      {r.reject_reason && (
-                        <Text style={{ fontSize: 11, color: '#DC2626', fontWeight: '700' }}>
-                          Reason: {r.reject_reason}
-                        </Text>
-                      )}
-                      {r.status === 'open' && r.request_id && authToken && (
-                        <TouchableOpacity
-                          onPress={() => {
-                            api.updateRequestStatus(r.request_id, 'closed', authToken)
-                              .then(() => {
-                                showToast('Request deactivated');
-                                setReqModalStatus(null);
-                              })
-                              .catch(() => showToast('Failed to deactivate'));
-                          }}
-                          style={{
-                            alignSelf: 'flex-start',
-                            marginTop: 4,
-                            backgroundColor: '#FEE2E2',
-                            paddingHorizontal: 10,
-                            paddingVertical: 5,
-                            borderRadius: RADIUS.sm,
-                          }}>
-                          <Text style={{ fontSize: 11, fontWeight: '800', color: '#DC2626' }}>
-                            Deactivate
-                          </Text>
-                        </TouchableOpacity>
-                      )}
-                    </View>
-                  );
-                })
-            )}
-          </ScrollView>
-        </View>
-      </Modal>
 
       {/* Edit Profile Modal */}
       <Modal
