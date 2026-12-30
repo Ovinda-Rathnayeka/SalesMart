@@ -7,6 +7,10 @@ const router = express.Router();
 // GET /api/requests
 router.get('/', async (req, res) => {
   try {
+    await pool.execute(
+      `UPDATE buyer_requests SET status = 'closed'
+       WHERE status = 'open' AND expires_at IS NOT NULL AND expires_at < NOW()`,
+    );
     const { category } = req.query;
     const where = ["r.status = 'open'"];
     const params = [];
@@ -85,8 +89,8 @@ router.patch('/admin/:id/review', async (req, res) => {
     }
     const nextStatus = action === 'approve' ? 'open' : 'rejected';
     const [result] = await pool.execute(
-      'UPDATE buyer_requests SET status = ?, reject_reason = ? WHERE request_id = ?',
-      [nextStatus, action === 'reject' ? cleanReason : null, reqId],
+      'UPDATE buyer_requests SET status = ?, reject_reason = ?, expires_at = CASE WHEN ? = "open" THEN DATE_ADD(NOW(), INTERVAL 49 DAY) ELSE expires_at END WHERE request_id = ?',
+      [nextStatus, action === 'reject' ? cleanReason : null, nextStatus, reqId],
     );
     if (result.affectedRows === 0) {
       return res.status(404).json({ error: 'Request not found' });
@@ -116,8 +120,8 @@ router.post('/', requireAuth, async (req, res) => {
 
     const [result] = await pool.execute(
       `INSERT INTO buyer_requests
-        (buyer_id, title, category, budget, condition_pref, location, notes, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')`,
+        (buyer_id, title, category, budget, condition_pref, location, notes, status, expires_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', DATE_ADD(NOW(), INTERVAL 49 DAY))`,
       [
         req.user.user_id,
         title.trim(),
@@ -133,6 +137,27 @@ router.post('/', requireAuth, async (req, res) => {
   } catch (err) {
     console.error('Create request error:', err);
     return res.status(500).json({ error: 'Failed to post buyer request' });
+  }
+});
+
+// PATCH /api/requests/:id/status (Deactivate buyer request)
+router.patch('/:id/status', requireAuth, async (req, res) => {
+  try {
+    const { status } = req.body;
+    if (!['open', 'closed'].includes(status)) {
+      return res.status(400).json({ error: 'status must be open or closed' });
+    }
+    const [result] = await pool.execute(
+      'UPDATE buyer_requests SET status = ? WHERE request_id = ? AND buyer_id = ?',
+      [status, req.params.id, req.user.user_id],
+    );
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Request not found' });
+    }
+    return res.json({ request_id: Number(req.params.id), status });
+  } catch (err) {
+    console.error('Update request status error:', err);
+    return res.status(500).json({ error: 'Failed to update request status' });
   }
 });
 

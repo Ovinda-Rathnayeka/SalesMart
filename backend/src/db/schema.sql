@@ -137,6 +137,7 @@ CREATE TABLE IF NOT EXISTS buyer_requests (
   notes TEXT NULL,
   status ENUM('pending', 'open', 'rejected', 'closed') NOT NULL DEFAULT 'pending',
   reject_reason VARCHAR(500) NULL,
+  expires_at DATETIME NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_requests_buyer FOREIGN KEY (buyer_id) REFERENCES users(user_id) ON DELETE CASCADE,

@@ -233,6 +233,20 @@ export const api = {
   getMyRequests: (token: string) =>
     apiRequest<{ requests: any[] }>('/api/requests/my', {}, token),
 
+  updateRequestStatus: (
+    reqId: string | number,
+    status: 'open' | 'closed',
+    token: string,
+  ) =>
+    apiRequest(
+      `/api/requests/${reqId}/status`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      },
+      token,
+    ),
+
   createRequest: (payload: Record<string, any>, token: string) =>
     apiRequest<{ request_id: number }>(
       '/api/requests',

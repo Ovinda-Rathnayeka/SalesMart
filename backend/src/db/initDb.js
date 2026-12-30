@@ -122,7 +122,8 @@ async function initDb() {
       await connection.query(
         `ALTER TABLE buyer_requests
          MODIFY COLUMN status ENUM('pending', 'open', 'rejected', 'closed') NOT NULL DEFAULT 'pending',
-         ADD COLUMN reject_reason VARCHAR(500) NULL AFTER status`,
+         ADD COLUMN reject_reason VARCHAR(500) NULL AFTER status,
+         ADD COLUMN expires_at DATETIME NULL AFTER reject_reason`,
       );
     }
 
