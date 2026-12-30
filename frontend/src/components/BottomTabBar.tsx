@@ -52,7 +52,7 @@ export const BottomTabBar: React.FC<BottomTabBarProps> = memo(
       activeIcon: IconName;
     }) => {
       const isActive = activeTab === tab.key;
-      const badgeCount = tab.key === 'requests' ? buyerRequests.length : 0;
+      const badgeCount = 0;
       const isLive = tab.key === 'live_bid' && liveAuctions.length > 0;
 
       return (
