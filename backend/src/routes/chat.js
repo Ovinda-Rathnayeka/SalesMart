@@ -144,6 +144,41 @@ router.post('/conversations/:id/messages', requireAuth, async (req, res) => {
       io.to(`chat:${conversationId}`).emit('new_message', msgPayload);
     }
 
+    // Send Expo Push Notification to receiver if they have a push_token
+    try {
+      const [convRows] = await pool.execute(
+        'SELECT buyer_id, seller_id, context_title FROM conversations WHERE conversation_id = ? LIMIT 1',
+        [conversationId],
+      );
+      if (convRows.length > 0) {
+        const conv = convRows[0];
+        const receiverId =
+          Number(conv.buyer_id) === Number(req.user.user_id)
+            ? conv.seller_id
+            : conv.buyer_id;
+        const [uRows] = await pool.execute(
+          'SELECT push_token FROM users WHERE user_id = ? LIMIT 1',
+          [receiverId],
+        );
+        const pushToken = uRows[0]?.push_token;
+        if (pushToken && pushToken.startsWith('ExponentPushToken')) {
+          await fetch('https://exp.host/--/api/v2/push/send', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              to: pushToken,
+              sound: 'default',
+              title: `${req.user.username} • ${conv.context_title}`,
+              body: text.trim(),
+              data: { conversationId },
+            }),
+          });
+        }
+      }
+    } catch {
+      // Ignore push errors
+    }
+
     return res.status(201).json(msgPayload);
   } catch (err) {
     console.error('Send message error:', err);

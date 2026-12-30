@@ -1,11 +1,11 @@
 import React, { memo } from 'react';
 import {
-  Image,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Image } from 'expo-image';
 import Icon from '@expo/vector-icons/MaterialCommunityIcons';
 import { useStore } from '../state/StoreContext';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../theme/tokens';
@@ -47,7 +47,8 @@ export const ProductCard: React.FC<ProductCardProps> = memo(
           <Image
             source={{ uri: product.image }}
             style={styles.image}
-            resizeMode="cover"
+            contentFit="cover"
+            cachePolicy="memory-disk"
           />
           {isNew && (
             <View style={styles.newBadge}>
