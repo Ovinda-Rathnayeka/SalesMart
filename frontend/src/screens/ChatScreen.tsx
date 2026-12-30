@@ -20,6 +20,7 @@ import { COLORS, RADIUS, SHADOWS, SPACING } from '../theme/tokens';
 interface ChatScreenProps {
   conversationId: string;
   onBack: () => void;
+  onOpenProduct?: (productId: string) => void;
 }
 
 const QUICK_REPLIES = [
@@ -32,14 +33,20 @@ const QUICK_REPLIES = [
 export const ChatScreen: React.FC<ChatScreenProps> = ({
   conversationId,
   onBack,
+  onOpenProduct,
 }) => {
   const insets = useSafeAreaInsets();
-  const { conversations, sendChatMessage, authToken, currentUser, showToast } = useStore();
+  const { conversations, sendChatMessage, authToken, currentUser, showToast, products } = useStore();
   const [draft, setDraft] = useState('');
   const [liveMessages, setLiveMessages] = useState<any[] | null>(null);
   const [selectedMsg, setSelectedMsg] = useState<any | null>(null);
 
   const conversation = conversations.find(c => c.id === conversationId);
+  const matchedAd = conversation
+    ? products.find(
+        p => p.title.toLowerCase() === conversation.contextTitle.toLowerCase(),
+      )
+    : undefined;
 
   useEffect(() => {
     if (!authToken || !/^\d+$/.test(conversationId)) return;
@@ -120,8 +127,23 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
           </View>
           <Text numberOfLines={1} style={styles.contextSub}>
             Re: {conversation.contextTitle}
+            {matchedAd ? ` • Rs. ${matchedAd.price.toLocaleString()}` : ''}
           </Text>
         </View>
+        {matchedAd && onOpenProduct && (
+          <TouchableOpacity
+            onPress={() => onOpenProduct(matchedAd.id)}
+            style={{
+              backgroundColor: COLORS.primary,
+              paddingHorizontal: 10,
+              paddingVertical: 6,
+              borderRadius: RADIUS.sm,
+            }}>
+            <Text style={{ fontSize: 12, fontWeight: '800', color: '#FFFFFF' }}>
+              Ad
+            </Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       {/* Context Banner */}

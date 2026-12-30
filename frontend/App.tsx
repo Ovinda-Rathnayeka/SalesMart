@@ -169,6 +169,9 @@ export default function App() {
                 <ChatScreen
                   conversationId={route.params.conversationId}
                   onBack={() => navigation.goBack()}
+                  onOpenProduct={productId =>
+                    navigation.navigate('ProductDetail', { productId })
+                  }
                 />
               )}
             </Stack.Screen>
