@@ -289,9 +289,37 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
         api
           .getMyRequests(authToken)
           .then(r => setMyRequests(r.requests || []))
-          .catch((err: any) => {
-            showToast(err?.message || 'Failed to submit request to server');
-          });
+          .catch(() => {});
+        api
+          .getConversations(authToken)
+          .then(r => {
+            if (!r?.conversations) return;
+            setConversations(prev => {
+              const byId = new Map(prev.map(c => [c.id, c]));
+              return r.conversations.map((c: any) => {
+                const id = String(c.conversation_id);
+                const existing = byId.get(id);
+                return {
+                  id,
+                  peerName: c.peer_name || 'User',
+                  contextTitle: c.context_title || 'Chat',
+                  messages: existing?.messages?.length
+                    ? existing.messages
+                    : c.last_message
+                    ? [
+                        {
+                          id: `last-${id}`,
+                          sender: 'peer' as const,
+                          text: c.last_message,
+                          timestamp: 'Now',
+                        },
+                      ]
+                    : [],
+                };
+              });
+            });
+          })
+          .catch(() => {});
         const mapped: UserAd[] = (res.ads || []).map((row: any) => ({
           id: String(row.ad_id),
           title: row.title,
