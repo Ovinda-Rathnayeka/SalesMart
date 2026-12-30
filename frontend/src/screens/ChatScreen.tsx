@@ -59,6 +59,8 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
               text: m.text,
               reaction: m.reaction || null,
               deletedForEveryone: Boolean(m.deleted_for_everyone),
+              isDelivered: Boolean(m.is_delivered),
+              isRead: Boolean(m.is_read),
               timestamp: m.created_at
                 ? new Date(m.created_at).toLocaleTimeString([], {
                     hour: '2-digit',
@@ -159,13 +161,25 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
                   ]}>
                   {item.text}
                 </Text>
-                <Text
-                  style={[
-                    styles.timeText,
-                    isMe ? styles.timeTextMe : styles.timeTextPeer,
-                  ]}>
-                  {item.timestamp}
-                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4 }}>
+                  <Text
+                    style={[
+                      styles.timeText,
+                      isMe ? styles.timeTextMe : styles.timeTextPeer,
+                    ]}>
+                    {item.timestamp}
+                  </Text>
+                  {isMe && (
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        fontWeight: '800',
+                        color: item.isRead ? '#0F172A' : 'rgba(255,255,255,0.75)',
+                      }}>
+                      {item.isRead || item.isDelivered ? '✓✓' : '✓'}
+                    </Text>
+                  )}
+                </View>
                 {!!item.reaction && (
                   <View
                     style={{

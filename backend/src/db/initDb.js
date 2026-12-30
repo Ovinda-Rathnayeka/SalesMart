@@ -163,6 +163,19 @@ async function initDb() {
       );
     }
 
+    const [msgReadCols] = await connection.query(
+      `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'messages' AND COLUMN_NAME = 'is_read'`,
+      [dbName],
+    );
+    if (msgReadCols.length === 0) {
+      await connection.query(
+        `ALTER TABLE messages
+         ADD COLUMN is_delivered TINYINT(1) NOT NULL DEFAULT 0,
+         ADD COLUMN is_read TINYINT(1) NOT NULL DEFAULT 0`,
+      );
+    }
+
     const [[{ cnt }]] = await connection.query(
       'SELECT COUNT(*) AS cnt FROM phone_brands',
     );

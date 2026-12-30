@@ -18,8 +18,16 @@ router.get('/conversations', requireAuth, async (req, res) => {
        WHERE (c.buyer_id = ? AND c.deleted_for_buyer = 0)
           OR (c.seller_id = ? AND c.deleted_for_seller = 0)
        ORDER BY c.updated_at DESC`,
-      [uid, uid],
+      [uid, uid, uid],
     );
+    // Mark incoming messages as delivered when user fetches conversations
+    if (rows.length > 0) {
+      const convIds = rows.map(r => r.conversation_id);
+      await pool.query(
+        `UPDATE messages SET is_delivered = 1 WHERE conversation_id IN (?) AND sender_id != ? AND is_delivered = 0`,
+        [convIds, uid],
+      );
+    }
     return res.json({ conversations: rows });
   } catch (err) {
     console.error('List conversations error:', err);
@@ -79,12 +87,18 @@ router.get('/conversations/:id/messages', requireAuth, async (req, res) => {
     const [rows] = await pool.execute(
       `SELECT m.message_id, m.sender_id, m.text, m.created_at,
               m.deleted_for_everyone, m.deleted_for_users, m.reaction,
+              m.is_delivered, m.is_read,
               u.username AS sender_name
        FROM messages m
        JOIN users u ON u.user_id = m.sender_id
        WHERE m.conversation_id = ?
        ORDER BY m.created_at ASC`,
       [req.params.id],
+    );
+    // Mark incoming messages as delivered & read when receiver opens the chat
+    await pool.execute(
+      'UPDATE messages SET is_delivered = 1, is_read = 1 WHERE conversation_id = ? AND sender_id != ? AND is_read = 0',
+      [req.params.id, req.user.user_id],
     );
     const visible = rows.filter(m => {
       if (!m.deleted_for_users) return true;
