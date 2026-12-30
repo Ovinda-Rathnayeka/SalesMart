@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '@expo/vector-icons/MaterialCommunityIcons';
+import { api } from '../services/api';
 import { useStore } from '../state/StoreContext';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../theme/tokens';
 import { AdStatus } from '../types/store';
@@ -38,6 +39,7 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
   const insets = useSafeAreaInsets();
   const {
     currentUser,
+    authToken,
     loginUser,
     registerUser,
     logoutUser,
@@ -46,6 +48,8 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
     myRequests,
     showToast,
   } = useStore();
+
+  const [reqModalStatus, setReqModalStatus] = useState<'open' | 'pending' | 'rejected' | null>(null);
 
   const [authModalOpen, setAuthModalOpen] = useState(initialOpenAuth);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
@@ -335,21 +339,27 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
         <View style={styles.completionCard}>
           <Text style={styles.completionTitle}>My Buyer Requests</Text>
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
-            <View style={[styles.percentPill, { flex: 1, alignItems: 'center' }]}>
+            <TouchableOpacity
+              onPress={() => setReqModalStatus('open')}
+              style={[styles.percentPill, { flex: 1, alignItems: 'center' }]}>
               <Text style={styles.percentText}>
                 Live: {myRequests.filter(r => r.status === 'open').length}
               </Text>
-            </View>
-            <View style={[styles.percentPill, { flex: 1, alignItems: 'center', backgroundColor: '#FFFBEB' }]}>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setReqModalStatus('pending')}
+              style={[styles.percentPill, { flex: 1, alignItems: 'center', backgroundColor: '#FFFBEB' }]}>
               <Text style={[styles.percentText, { color: '#D97706' }]}>
                 Pending: {myRequests.filter(r => r.status === 'pending').length}
               </Text>
-            </View>
-            <View style={[styles.percentPill, { flex: 1, alignItems: 'center', backgroundColor: '#FEF2F2' }]}>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setReqModalStatus('rejected')}
+              style={[styles.percentPill, { flex: 1, alignItems: 'center', backgroundColor: '#FEF2F2' }]}>
               <Text style={[styles.percentText, { color: '#DC2626' }]}>
                 Rejected: {myRequests.filter(r => r.status === 'rejected').length}
               </Text>
-            </View>
+            </TouchableOpacity>
           </View>
         </View>
       )}
@@ -390,6 +400,95 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
         <Text style={styles.footerBrand}>SalesMart</Text>
         <Text style={styles.footerPowered}>Powered by Team Infinix</Text>
       </View>
+
+      {/* My Buyer Requests List Modal */}
+      <Modal
+        visible={reqModalStatus !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setReqModalStatus(null)}>
+        <View style={styles.modalBackdrop}>
+          <ScrollView contentContainerStyle={styles.modalCard}>
+            <View style={styles.modalHead}>
+              <Text style={styles.modalTitle}>
+                {reqModalStatus === 'open'
+                  ? 'Live Buyer Requests'
+                  : reqModalStatus === 'pending'
+                  ? 'Pending Buyer Requests'
+                  : 'Rejected Buyer Requests'}
+              </Text>
+              <TouchableOpacity onPress={() => setReqModalStatus(null)}>
+                <Icon name="close" size={22} color={COLORS.textPrimary} />
+              </TouchableOpacity>
+            </View>
+            {myRequests.filter(r => r.status === reqModalStatus).length === 0 ? (
+              <Text style={{ color: COLORS.textSecondary, textAlign: 'center', paddingVertical: 20 }}>
+                No requests in this category.
+              </Text>
+            ) : (
+              myRequests
+                .filter(r => r.status === reqModalStatus)
+                .map((r, idx) => {
+                  const daysLeft = r.expires_at
+                    ? Math.max(0, Math.ceil((new Date(r.expires_at).getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
+                    : null;
+                  return (
+                    <View
+                      key={`${r.request_id ?? idx}`}
+                      style={{
+                        backgroundColor: COLORS.background,
+                        borderRadius: RADIUS.md,
+                        padding: SPACING.md,
+                        borderWidth: 1,
+                        borderColor: COLORS.border,
+                        gap: 4,
+                      }}>
+                      <Text style={{ fontSize: 14, fontWeight: '800', color: COLORS.textPrimary }}>
+                        {r.title}
+                      </Text>
+                      <Text style={{ fontSize: 12, color: COLORS.textSecondary }}>
+                        Rs. {Number(r.budget || 0).toLocaleString()} • {r.location} • {r.condition_pref || r.conditionPref}
+                      </Text>
+                      {daysLeft !== null && r.status === 'open' && (
+                        <Text style={{ fontSize: 11, color: COLORS.primary, fontWeight: '700' }}>
+                          {daysLeft} days left
+                        </Text>
+                      )}
+                      {r.reject_reason && (
+                        <Text style={{ fontSize: 11, color: '#DC2626', fontWeight: '700' }}>
+                          Reason: {r.reject_reason}
+                        </Text>
+                      )}
+                      {r.status === 'open' && r.request_id && authToken && (
+                        <TouchableOpacity
+                          onPress={() => {
+                            api.updateRequestStatus(r.request_id, 'closed', authToken)
+                              .then(() => {
+                                showToast('Request deactivated');
+                                setReqModalStatus(null);
+                              })
+                              .catch(() => showToast('Failed to deactivate'));
+                          }}
+                          style={{
+                            alignSelf: 'flex-start',
+                            marginTop: 4,
+                            backgroundColor: '#FEE2E2',
+                            paddingHorizontal: 10,
+                            paddingVertical: 5,
+                            borderRadius: RADIUS.sm,
+                          }}>
+                          <Text style={{ fontSize: 11, fontWeight: '800', color: '#DC2626' }}>
+                            Deactivate
+                          </Text>
+                        </TouchableOpacity>
+                      )}
+                    </View>
+                  );
+                })
+            )}
+          </ScrollView>
+        </View>
+      </Modal>
 
       {/* Edit Profile Modal */}
       <Modal
