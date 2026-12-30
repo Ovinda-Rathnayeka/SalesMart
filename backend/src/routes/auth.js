@@ -468,5 +468,77 @@ router.get('/me', requireAuth, async (req, res) => {
   }
 });
 
+// POST /api/auth/push-token
+router.post('/push-token', requireAuth, async (req, res) => {
+  try {
+    const { push_token } = req.body;
+    await pool.execute('UPDATE users SET push_token = ? WHERE user_id = ?', [
+      push_token || null,
+      req.user.user_id,
+    ]);
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error('Save push token error:', err);
+    return res.status(500).json({ error: 'Failed to save push token' });
+  }
+});
+
+// POST /api/auth/forgot-password
+router.post('/forgot-password', async (req, res) => {
+  try {
+    const { email } = req.body;
+    if (!email) return res.status(400).json({ error: 'Email is required' });
+    const [rows] = await pool.execute(
+      'SELECT user_id FROM users WHERE email = ? LIMIT 1',
+      [String(email).trim().toLowerCase()],
+    );
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'No account found with that email' });
+    }
+    const otp = String(Math.floor(100000 + Math.random() * 900000));
+    await pool.execute(
+      'UPDATE users SET reset_otp = ?, reset_otp_expires = DATE_ADD(NOW(), INTERVAL 15 MINUTE) WHERE user_id = ?',
+      [otp, rows[0].user_id],
+    );
+    try {
+      await sendEmailOtp(String(email).trim().toLowerCase(), otp);
+    } catch {
+      // Email transport optional; OTP still stored
+    }
+    return res.json({ ok: true, message: 'Reset OTP sent to your email' });
+  } catch (err) {
+    console.error('Forgot password error:', err);
+    return res.status(500).json({ error: 'Failed to send reset OTP' });
+  }
+});
+
+// POST /api/auth/reset-password
+router.post('/reset-password', async (req, res) => {
+  try {
+    const { email, otp, newPassword } = req.body;
+    if (!email || !otp || !newPassword || String(newPassword).length < 6) {
+      return res.status(400).json({ error: 'Email, OTP, and password (6+ chars) required' });
+    }
+    const [rows] = await pool.execute(
+      `SELECT user_id FROM users
+       WHERE email = ? AND reset_otp = ? AND reset_otp_expires > NOW()
+       LIMIT 1`,
+      [String(email).trim().toLowerCase(), String(otp).trim()],
+    );
+    if (rows.length === 0) {
+      return res.status(400).json({ error: 'Invalid or expired OTP' });
+    }
+    const hash = await bcrypt.hash(String(newPassword), 10);
+    await pool.execute(
+      'UPDATE users SET password_hash = ?, reset_otp = NULL, reset_otp_expires = NULL WHERE user_id = ?',
+      [hash, rows[0].user_id],
+    );
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error('Reset password error:', err);
+    return res.status(500).json({ error: 'Failed to reset password' });
+  }
+});
+
 module.exports = router;
 

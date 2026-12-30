@@ -337,6 +337,25 @@ export const api = {
       token,
     ),
 
+  savePushToken: (push_token: string, token: string) =>
+    apiRequest(
+      '/api/auth/push-token',
+      { method: 'POST', body: JSON.stringify({ push_token }) },
+      token,
+    ),
+
+  forgotPassword: (email: string) =>
+    apiRequest('/api/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+
+  resetPassword: (email: string, otp: string, newPassword: string) =>
+    apiRequest('/api/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ email, otp, newPassword }),
+    }),
+
   presignUpload: (fileName: string, contentType: string, token: string) =>
     apiRequest<{ uploadUrl: string; publicUrl: string; key: string }>(
       '/api/upload/presign',

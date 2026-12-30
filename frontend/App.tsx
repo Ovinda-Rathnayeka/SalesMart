@@ -11,6 +11,7 @@ import { AuthScreen } from './src/screens/AuthScreen';
 import { PersonalDetailsScreen } from './src/screens/PersonalDetailsScreen';
 import { CategoriesScreen } from './src/screens/CategoriesScreen';
 import { ChatScreen } from './src/screens/ChatScreen';
+import { InboxScreen } from './src/screens/InboxScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { LiveBidScreen } from './src/screens/LiveBidScreen';
 import { MessagesListScreen } from './src/screens/MessagesListScreen';
@@ -34,6 +35,7 @@ type RootStackParamList = {
   Account: { openAuth?: boolean } | undefined;
   PersonalDetails: undefined;
   Chat: { conversationId: string };
+  Inbox: undefined;
   MyAds: { status: AdStatus };
 };
 
@@ -159,6 +161,16 @@ export default function App() {
                 <MessagesListScreen
                   onBack={() => navigation.goBack()}
                   onSelectConversation={conversationId =>
+                    navigation.navigate('Chat', { conversationId })
+                  }
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="Inbox">
+              {({ navigation }) => (
+                <InboxScreen
+                  onBack={() => navigation.goBack()}
+                  onOpenChat={conversationId =>
                     navigation.navigate('Chat', { conversationId })
                   }
                 />

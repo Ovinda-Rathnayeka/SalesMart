@@ -176,6 +176,30 @@ async function initDb() {
       );
     }
 
+    const [userPushCols] = await connection.query(
+      `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'users' AND COLUMN_NAME = 'push_token'`,
+      [dbName],
+    );
+    if (userPushCols.length === 0) {
+      await connection.query(
+        `ALTER TABLE users
+         ADD COLUMN push_token VARCHAR(255) NULL,
+         ADD COLUMN reset_otp VARCHAR(10) NULL,
+         ADD COLUMN reset_otp_expires DATETIME NULL`,
+      );
+    }
+
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS ad_reports (
+        report_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        ad_id INT UNSIGNED NOT NULL,
+        reporter_id INT UNSIGNED NOT NULL,
+        reason VARCHAR(500) NOT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    `);
+
     const [[{ cnt }]] = await connection.query(
       'SELECT COUNT(*) AS cnt FROM phone_brands',
     );
