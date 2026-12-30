@@ -60,9 +60,9 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
       showToast('Enter the phone or spare part you need');
       return;
     }
-    const numBudget = Number(budget.replace(/,/g, ''));
-    if (!numBudget || numBudget <= 0) {
-      showToast('Enter your target budget (Rs.)');
+    const numBudget = budget.trim() ? Number(budget.replace(/,/g, '')) : 0;
+    if (Number.isNaN(numBudget) || numBudget < 0) {
+      showToast('Enter a valid target budget (Rs.)');
       return;
     }
     addBuyerRequest({

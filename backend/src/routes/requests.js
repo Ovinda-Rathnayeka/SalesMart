@@ -114,8 +114,8 @@ router.post('/', requireAuth, async (req, res) => {
       notes = '',
     } = req.body;
 
-    if (!title || !budget) {
-      return res.status(400).json({ error: 'title and budget are required' });
+    if (!title || budget === undefined || budget === null || Number(budget) < 0) {
+      return res.status(400).json({ error: 'title and valid budget are required' });
     }
 
     const [result] = await pool.execute(
